@@ -1,0 +1,8 @@
+# Configuração mínima para uso da Supabase CLI (link / db push / gen types) com Supabase Cloud
+project_id = "comer-fora"
+
+[api]
+enabled = true
+
+[auth]
+enable_anonymous_sign_ins = true
