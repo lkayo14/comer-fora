@@ -1,39 +1,16 @@
 "use client";
 
 import Link from "next/link";
-import {
-  ArrowRight,
-  Baby,
-  Coffee,
-  Compass,
-  Heart,
-  MoonStar,
-  Sparkles,
-  Users,
-} from "lucide-react";
+import { ArrowRight, Check } from "lucide-react";
 import { useState } from "react";
 import type { Occasion } from "@/modules/restaurants/domain/vocabulary";
 import { SafeImage } from "@/shared/ui/safe-image";
 import { cn } from "@/shared/utils";
-import {
-  getExperiencesForMood,
-  MOODS,
-  type MoodDefinition,
-} from "../domain/moods";
-
-const MOOD_ICONS: Record<MoodDefinition["iconName"], typeof Heart> = {
-  Heart,
-  Users,
-  Baby,
-  MoonStar,
-  Coffee,
-  Sparkles,
-  Compass,
-};
+import { getExperiencesForMood, MOODS } from "../domain/moods";
 
 /**
- * Organização em dois níveis inspirada na referência de Moods:
- * Nível 1: 7 Moods de ocasião (sem misturar culinária e sem itens bloqueados).
+ * Organização visual em dois níveis:
+ * Nível 1: 7 Moods com fotografias reais coerentes com cada ocasião.
  * Nível 2: 4 Experiências visuais do Mood selecionado.
  * 100% determinístico — zero chamadas de IA.
  */
@@ -44,29 +21,33 @@ export function MoodExplorer() {
   const experiences = getExperiencesForMood(selectedMood);
 
   return (
-    <section aria-labelledby="moods-heading" className="space-y-6">
-      <div className="flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <h2
-            id="moods-heading"
-            className="font-editorial text-2xl font-semibold tracking-tight text-ink sm:text-3xl"
-          >
-            Comece pelo seu Mood
-          </h2>
-          <p className="mt-1 text-sm text-ink-muted">
-            Escolha o momento e explore experiências curadas sem precisar saber o restaurante.
-          </p>
-        </div>
+    <section aria-labelledby="moods-heading" className="space-y-5">
+      <div className="flex items-end justify-between gap-4">
+        <h2
+          id="moods-heading"
+          className="text-xl font-bold tracking-tight text-ink sm:text-2xl"
+        >
+          Qual é o clima?
+        </h2>
+        <Link
+          href={`/explore?occasion=${activeMoodDef.id}&source=mood`}
+          className="inline-flex min-h-9 shrink-0 items-center gap-1 text-xs font-semibold text-coral-text transition-colors hover:text-coral sm:text-sm"
+        >
+          Ver todos em {activeMoodDef.shortLabel}
+          <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+        </Link>
       </div>
 
-      {/* Nível 1: 7 Moods (scroll horizontal no mobile, 7 colunas no desktop) */}
+      {/* Nível 1: 7 Moods fotográficos
+          Mobile: trilho horizontal com snap e peek claro
+          Tablet: grade 4 colunas sem cortes
+          Desktop: grade 7 colunas em linha única */}
       <div
         role="group"
         aria-label="Ocasiões e Moods"
-        className="-mx-4 flex gap-3 overflow-x-auto px-4 pb-2 sm:mx-0 sm:px-0 lg:grid lg:grid-cols-7 lg:overflow-visible"
+        className="no-scrollbar -mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 py-1.5 sm:mx-0 sm:grid sm:grid-cols-4 sm:overflow-visible sm:px-0 sm:py-0 lg:grid-cols-7"
       >
         {MOODS.map((mood) => {
-          const Icon = MOOD_ICONS[mood.iconName];
           const isSelected = mood.id === selectedMood;
           return (
             <button
@@ -75,24 +56,44 @@ export function MoodExplorer() {
               aria-pressed={isSelected}
               onClick={() => setSelectedMood(mood.id)}
               className={cn(
-                "group flex min-h-24 min-w-[116px] shrink-0 flex-col items-center justify-center gap-2.5 rounded-3xl border px-3 py-4 text-center transition-all lg:min-w-0",
+                "group relative aspect-[4/5] w-[136px] shrink-0 snap-start overflow-hidden rounded-2xl bg-sand text-left transition-all duration-200 sm:aspect-[4/3] sm:w-auto lg:aspect-[4/5]",
                 isSelected
-                  ? "border-coral bg-coral text-white shadow-md shadow-coral/20"
-                  : "border-border bg-surface text-ink hover:border-coral/40 hover:bg-coral-soft/40"
+                  ? "ring-2 ring-coral ring-offset-2 ring-offset-cream shadow-md"
+                  : "ring-1 ring-black/5 hover:-translate-y-0.5 hover:shadow-md"
               )}
             >
-              <span
+              <SafeImage
+                src={mood.imageUrl}
+                alt={mood.imageAlt}
+                fill
+                priority={mood.id === "date" || mood.id === "friends" || mood.id === "family"}
+                sizes="(max-width: 640px) 140px, (max-width: 1024px) 25vw, 15vw"
+                fallbackLabel={mood.label}
+                className="object-cover transition-transform duration-300 group-hover:scale-105"
+              />
+              <div
+                aria-hidden="true"
                 className={cn(
-                  "flex h-11 w-11 items-center justify-center rounded-2xl transition-colors",
+                  "absolute inset-0 bg-gradient-to-t transition-opacity",
                   isSelected
-                    ? "bg-white/20 text-white"
-                    : "bg-cream text-coral-text group-hover:bg-coral-soft"
+                    ? "from-black/80 via-black/25 to-black/10"
+                    : "from-black/75 via-black/15 to-transparent group-hover:from-black/80"
                 )}
-              >
-                <Icon className="h-5 w-5" aria-hidden="true" />
-              </span>
-              <span className="text-xs font-semibold leading-tight">
-                {mood.shortLabel}
+              />
+
+              {isSelected ? (
+                <span
+                  aria-hidden="true"
+                  className="absolute right-2.5 top-2.5 flex h-6 w-6 items-center justify-center rounded-full bg-coral text-white shadow-sm"
+                >
+                  <Check className="h-3.5 w-3.5 stroke-[2.75]" />
+                </span>
+              ) : null}
+
+              <span className="absolute inset-x-0 bottom-0 block p-3">
+                <span className="block text-sm font-bold leading-tight text-white drop-shadow-xs">
+                  {mood.label}
+                </span>
               </span>
             </button>
           );
@@ -100,21 +101,12 @@ export function MoodExplorer() {
       </div>
 
       {/* Nível 2: 4 Experiências do Mood selecionado */}
-      <div className="space-y-4 rounded-3xl border border-border/80 bg-surface/75 p-5 sm:p-6">
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <h3 className="font-editorial text-xl font-semibold text-ink">
-              {activeMoodDef.label}
-            </h3>
-            <p className="text-sm text-ink-muted">{activeMoodDef.description}</p>
-          </div>
-          <Link
-            href={`/explore?occasion=${activeMoodDef.id}&source=mood`}
-            className="inline-flex min-h-10 items-center gap-1.5 self-start rounded-full border border-border bg-surface px-4 text-xs font-semibold text-coral-text transition-colors hover:border-coral/40 hover:bg-coral-soft/60 sm:self-auto"
-          >
-            Ver todos os lugares de {activeMoodDef.label}
-            <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-          </Link>
+      <div className="space-y-3 pt-1">
+        <div className="flex items-center justify-between gap-3">
+          <h3 className="text-sm font-semibold text-ink-muted">
+            Experiências para{" "}
+            <span className="text-ink">{activeMoodDef.label}</span>
+          </h3>
         </div>
 
         <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
@@ -122,22 +114,25 @@ export function MoodExplorer() {
             <Link
               key={exp.slug}
               href={`/explore?experience=${exp.slug}&source=mood`}
-              className="group relative aspect-[16/11] overflow-hidden rounded-2xl bg-sand shadow-xs transition-transform hover:-translate-y-0.5 hover:shadow-md"
+              className="group relative aspect-[16/10] overflow-hidden rounded-2xl bg-sand ring-1 ring-black/5 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md"
             >
               <SafeImage
                 src={exp.imageUrl}
-                alt={`Experiência ${exp.title}`}
+                alt={`Experiência ${exp.title} — ${exp.subtitle}`}
                 fill
                 sizes="(max-width: 640px) 50vw, (max-width: 1024px) 50vw, 25vw"
                 fallbackLabel={exp.title}
-                className="object-cover transition-transform duration-500 group-hover:scale-105"
+                className="object-cover transition-transform duration-300 group-hover:scale-105"
               />
-              <div className="absolute inset-0 bg-gradient-to-t from-ink/85 via-ink/25 to-transparent" />
-              <div className="absolute inset-x-0 bottom-0 p-3.5 sm:p-4">
-                <p className="font-editorial text-base font-semibold leading-tight text-white sm:text-lg">
+              <div
+                aria-hidden="true"
+                className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/25 to-transparent"
+              />
+              <div className="absolute inset-x-0 bottom-0 p-3 sm:p-4">
+                <p className="text-sm font-bold leading-snug text-white sm:text-base">
                   {exp.title}
                 </p>
-                <p className="mt-0.5 line-clamp-1 text-xs text-white/85">
+                <p className="mt-0.5 hidden line-clamp-1 text-xs text-white/85 sm:block">
                   {exp.subtitle}
                 </p>
               </div>

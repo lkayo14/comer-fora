@@ -21,20 +21,20 @@ export function ConsumerNavigation() {
 
   return (
     <>
-      <header className="sticky top-0 z-30 border-b border-border/80 bg-cream/90 backdrop-blur-md">
-        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6 lg:px-8">
+      <header className="sticky top-0 z-30 border-b border-border/80 bg-surface/95 backdrop-blur-md">
+        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
           <Link
             href="/"
             className="flex items-center gap-2.5 rounded-xl py-1 pr-2 transition-opacity hover:opacity-90"
           >
-            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-coral text-white shadow-sm">
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-coral text-white shadow-xs">
               <UtensilsCrossed className="h-4.5 w-4.5" aria-hidden="true" />
             </span>
-            <span className="flex flex-col leading-tight">
-              <span className="font-editorial text-lg font-semibold tracking-tight text-ink">
+            <span className="flex flex-col leading-none">
+              <span className="text-base font-extrabold tracking-tight text-ink">
                 Comer Fora
               </span>
-              <span className="text-[11px] font-medium text-ink-muted">
+              <span className="mt-0.5 text-[11px] font-medium text-ink-subtle">
                 Descubra seu rolê
               </span>
             </span>
@@ -52,7 +52,7 @@ export function ConsumerNavigation() {
                   href={href}
                   aria-current={active ? "page" : undefined}
                   className={cn(
-                    "inline-flex min-h-11 items-center gap-2 rounded-full px-4 text-sm font-medium transition-colors",
+                    "inline-flex min-h-10 items-center gap-2 rounded-full px-4 text-sm font-semibold transition-colors",
                     active
                       ? "bg-coral-soft text-coral-text"
                       : "text-ink-muted hover:bg-sand hover:text-ink"
@@ -65,7 +65,7 @@ export function ConsumerNavigation() {
             })}
           </nav>
 
-          <span className="rounded-full border border-border bg-surface px-2.5 py-1 text-[11px] font-medium text-ink-muted">
+          <span className="rounded-full border border-border bg-cream px-3 py-1 text-[11px] font-semibold text-ink-muted">
             Protótipo
           </span>
         </div>
@@ -84,8 +84,8 @@ export function ConsumerNavigation() {
                 href={href}
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  "flex min-h-12 flex-col items-center justify-center gap-1 rounded-xl text-xs font-medium transition-colors",
-                  active ? "text-coral-text" : "text-ink-muted hover:text-ink"
+                  "flex min-h-12 flex-col items-center justify-center gap-1 rounded-xl text-xs font-semibold transition-colors",
+                  active ? "text-coral" : "text-ink-muted hover:text-ink"
                 )}
               >
                 <Icon

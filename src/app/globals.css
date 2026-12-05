@@ -1,22 +1,22 @@
 @import "tailwindcss";
 
 @theme inline {
-  --color-cream: #fbf6f0;
+  --color-cream: #faf8f6;
   --color-surface: #ffffff;
-  --color-sand: #f3ebe2;
-  --color-border: #e6dacd;
-  --color-ink: #1e1916;
-  --color-ink-muted: #5d5149;
-  --color-ink-subtle: #786a60;
-  --color-coral: #e5483a;
-  --color-coral-hover: #c93629;
-  --color-coral-text: #b32d22;
-  --color-coral-soft: #fdece9;
-  --color-sage-soft: #e8f3ec;
-  --color-sage-text: #1e603b;
-  --color-amber-soft: #fef5e6;
-  --color-amber-text: #8a4b08;
-  --font-display: var(--font-fraunces), Georgia, serif;
+  --color-sand: #f3efea;
+  --color-border: #e8e2dc;
+  --color-ink: #1c1917;
+  --color-ink-muted: #57534e;
+  --color-ink-subtle: #78716c;
+  --color-coral: #ea1d2c;
+  --color-coral-hover: #cc1624;
+  --color-coral-text: #b91c1c;
+  --color-coral-soft: #fef2f2;
+  --color-sage-soft: #ecfdf3;
+  --color-sage-text: #166534;
+  --color-amber-soft: #fffbeb;
+  --color-amber-text: #92400e;
+  --font-display: var(--font-jakarta), system-ui, -apple-system, sans-serif;
   --font-sans: var(--font-jakarta), system-ui, -apple-system, sans-serif;
 }
 
@@ -36,11 +36,21 @@ h2,
 h3,
 .font-editorial {
   font-family: var(--font-display);
+  letter-spacing: -0.02em;
 }
 
 *:focus-visible {
   outline: 2px solid var(--color-coral);
   outline-offset: 2px;
+}
+
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
 }
 
 @media (prefers-reduced-motion: reduce) {

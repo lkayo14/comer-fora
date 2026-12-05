@@ -274,7 +274,7 @@ async function RestaurantDetailContent({
 
 export default function RestaurantDetailPage({ params }: RestaurantPageProps) {
   return (
-    <div className="mx-auto max-w-6xl px-4 pb-8 pt-6 sm:px-6 sm:pt-8 lg:px-8">
+    <div className="mx-auto max-w-7xl px-4 pb-8 pt-6 sm:px-6 sm:pt-8 lg:px-8">
       <Suspense
         fallback={
           <div className="space-y-6">

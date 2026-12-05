@@ -12,7 +12,7 @@ import { RestaurantGridSkeleton } from "@/shared/ui/skeleton";
 async function FeaturedExperiences() {
   if (!isSupabaseConfigured()) {
     return (
-      <div className="rounded-3xl border border-border bg-surface p-6 text-sm text-ink-muted">
+      <div className="rounded-2xl border border-border bg-surface p-6 text-sm text-ink-muted">
         <p className="flex items-center gap-2 font-semibold text-ink">
           <Database className="h-4 w-4 text-coral-text" aria-hidden="true" />
           Catálogo aguardando conexão com o Supabase Cloud
@@ -37,12 +37,12 @@ async function FeaturedExperiences() {
     ? new Set(await container.interactions.listFavoriteRestaurantIds(user.userId))
     : new Set<string>();
 
-  // Seleciona 4 experiências variadas (com benefício e ocasiões distintas)
+  // 4 destaques variados sem repetir nenhuma foto dos Moods nem das experiências de Date a dois
   const featuredSlugs = [
-    "osteria-lume-jardins",
+    "brasa-lenta-pinheiros",
     "chapa-e-brasa-vila-madalena",
     "cafe-alpendre-vila-madalena",
-    "terraco-ipe-itaim",
+    "taqueria-sol-vila-madalena",
   ];
   const bySlug = new Map(restaurants.map((r) => [r.slug, r]));
   const featured = featuredSlugs
@@ -52,7 +52,7 @@ async function FeaturedExperiences() {
 
   if (list.length === 0) {
     return (
-      <div className="rounded-3xl border border-border bg-surface p-6 text-sm text-ink-muted">
+      <div className="rounded-2xl border border-border bg-surface p-6 text-sm text-ink-muted">
         Nenhum estabelecimento encontrado no catálogo. Execute o seed em{" "}
         <code>supabase/seed.sql</code>.
       </div>
@@ -60,7 +60,7 @@ async function FeaturedExperiences() {
   }
 
   return (
-    <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+    <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
       {list.map((restaurant) => (
         <RestaurantCard
           key={restaurant.id}
@@ -74,51 +74,40 @@ async function FeaturedExperiences() {
 
 export default function HomePage() {
   return (
-    <div className="mx-auto max-w-6xl space-y-14 px-4 pb-8 pt-8 sm:px-6 sm:pt-12 lg:px-8">
-      {/* Primeira dobra: proposta de valor + busca inteligente */}
-      <section className="mx-auto max-w-3xl text-center">
-        <p className="inline-flex items-center gap-2 rounded-full border border-coral/25 bg-coral-soft px-3.5 py-1 text-xs font-semibold text-coral-text">
-          Descoberta por ocasião · São Paulo, SP
-        </p>
-
-        <h1 className="mt-4 font-editorial text-4xl font-semibold tracking-tight text-ink sm:text-5xl lg:text-6xl">
+    <div className="mx-auto max-w-7xl space-y-10 px-4 pb-8 pt-6 sm:space-y-12 sm:px-6 sm:pt-10 lg:px-8">
+      {/* Primeira dobra enxuta e orientada à ação: Headline + Busca inteligente */}
+      <section className="mx-auto max-w-2xl text-center">
+        <h1 className="text-3xl font-extrabold tracking-tight text-ink sm:text-5xl">
           Qual é o rolê de hoje?
         </h1>
 
-        <p className="mx-auto mt-4 max-w-2xl text-base leading-relaxed text-ink-muted sm:text-lg">
-          Encontre lugares que combinam com seu momento, sua companhia e a
-          experiência que você quer viver.
+        <p className="mt-2.5 text-sm leading-relaxed text-ink-muted sm:mt-3 sm:text-base">
+          Encontre lugares que combinam com o momento que você quer viver.
         </p>
 
-        <div className="mt-7 text-left">
+        <div className="mt-5 sm:mt-6">
           <SearchBox />
         </div>
       </section>
 
-      {/* Moods e Experiências em 2 níveis */}
+      {/* Moods fotográficos + Experiências do Mood selecionado */}
       <MoodExplorer />
 
-      {/* Pequena seleção de experiências */}
-      <section aria-labelledby="featured-heading" className="space-y-6">
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
-          <div>
-            <h2
-              id="featured-heading"
-              className="font-editorial text-2xl font-semibold tracking-tight text-ink sm:text-3xl"
-            >
-              Pra começar bem
-            </h2>
-            <p className="mt-1 text-sm text-ink-muted">
-              Uma seleção curada do catálogo demonstrativo com diferentes climas
-              e benefícios.
-            </p>
-          </div>
+      {/* Destaques do catálogo demonstrativo */}
+      <section aria-labelledby="featured-heading" className="space-y-5">
+        <div className="flex items-end justify-between gap-4">
+          <h2
+            id="featured-heading"
+            className="text-xl font-bold tracking-tight text-ink sm:text-2xl"
+          >
+            Destaques para começar
+          </h2>
           <Link
             href="/explore"
-            className="inline-flex min-h-10 items-center gap-1.5 text-sm font-semibold text-coral-text hover:underline"
+            className="inline-flex min-h-9 shrink-0 items-center gap-1 text-xs font-semibold text-coral-text transition-colors hover:text-coral sm:text-sm"
           >
-            Explorar todo o catálogo
-            <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            Ver todos
+            <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
           </Link>
         </div>
 

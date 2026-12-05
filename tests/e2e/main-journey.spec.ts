@@ -34,7 +34,7 @@ test("jornada completa do consumidor com persistência após reload", async ({
 
   // 3. Pesquisar em linguagem natural
   const searchInput = page.getByRole("textbox", {
-    name: "Descreva o que você está procurando",
+    name: "Descreva o rolê que você está procurando",
   });
   await searchInput.fill(
     "Quero sair com minha esposa hoje, em um lugar romântico, tranquilo e com algum desconto"
@@ -56,9 +56,9 @@ test("jornada completa do consumidor com persistência após reload", async ({
   // 6. Abrir detalhes de um estabelecimento compatível com benefício e reserva demonstrativa
   const cardWithReservation = page
     .locator("article")
-    .filter({ hasText: "Reserva demonstrativa" })
+    .filter({ hasText: "Reserva demo" })
     .first();
-  await cardWithReservation.getByRole("link", { name: "Ver detalhes" }).click();
+  await cardWithReservation.getByRole("link", { name: /Detalhes/i }).click();
   await expect(page).toHaveURL(/\/restaurants\//);
 
   // 7. Salvar favorito
@@ -95,5 +95,5 @@ test("jornada completa do consumidor com persistência após reload", async ({
 
   // Verificar também na tela de Favoritos
   await page.goto("/favorites");
-  await expect(page.getByRole("link", { name: "Ver detalhes" }).first()).toBeVisible();
+  await expect(page.getByRole("link", { name: /Detalhes/i }).first()).toBeVisible();
 });

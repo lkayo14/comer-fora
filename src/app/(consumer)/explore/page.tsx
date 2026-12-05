@@ -142,7 +142,7 @@ async function ExploreResults({
 
 export default function ExplorePage({ searchParams }: ExplorePageProps) {
   return (
-    <div className="mx-auto max-w-6xl space-y-8 px-4 pb-8 pt-6 sm:px-6 sm:pt-10 lg:px-8">
+    <div className="mx-auto max-w-7xl space-y-8 px-4 pb-8 pt-6 sm:px-6 sm:pt-10 lg:px-8">
       <div className="space-y-4">
         <h1 className="font-editorial text-3xl font-semibold tracking-tight text-ink sm:text-4xl">
           Explorar experiências

@@ -1,16 +1,11 @@
 import type { Metadata, Viewport } from "next";
-import { Fraunces, Plus_Jakarta_Sans } from "next/font/google";
+import { Plus_Jakarta_Sans } from "next/font/google";
 import { ToastProvider } from "@/shared/ui/toast";
 import "./globals.css";
 
-const fraunces = Fraunces({
-  subsets: ["latin"],
-  variable: "--font-fraunces",
-  display: "swap",
-});
-
 const jakarta = Plus_Jakarta_Sans({
   subsets: ["latin"],
+  weight: ["400", "500", "600", "700", "800"],
   variable: "--font-jakarta",
   display: "swap",
 });
@@ -18,11 +13,11 @@ const jakarta = Plus_Jakarta_Sans({
 export const metadata: Metadata = {
   title: "Comer Fora — Descubra seu rolê",
   description:
-    "Encontre lugares que combinam com o momento que você quer viver, e não apenas com o que você quer comer. Protótipo independente com dados demonstrativos.",
+    "Encontre lugares que combinam com o momento que você quer viver. Protótipo independente com dados demonstrativos.",
 };
 
 export const viewport: Viewport = {
-  themeColor: "#fbf6f0",
+  themeColor: "#faf8f6",
   width: "device-width",
   initialScale: 1,
 };
@@ -33,7 +28,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="pt-BR" className={`${fraunces.variable} ${jakarta.variable}`}>
+    <html lang="pt-BR" className={jakarta.variable}>
       <body className="min-h-screen bg-cream text-ink antialiased">
         <a
           href="#main-content"

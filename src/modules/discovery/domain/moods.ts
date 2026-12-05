@@ -15,6 +15,8 @@ export interface MoodDefinition {
   label: string;
   shortLabel: string;
   description: string;
+  imageUrl: string;
+  imageAlt: string;
   iconName:
     | "Heart"
     | "Users"
@@ -31,6 +33,10 @@ export const MOODS: readonly MoodDefinition[] = [
     label: "Date a dois",
     shortLabel: "Date a dois",
     description: "Clima acolhedor, luz baixa e boa mesa para curtir a dois.",
+    imageUrl:
+      "https://images.unsplash.com/photo-1544148103-0773bf10d330?auto=format&fit=crop&w=800&q=80",
+    imageAlt:
+      "Mesa intimista de madeira à luz de vela com flores e iluminação acolhedora para um jantar a dois",
     iconName: "Heart",
   },
   {
@@ -38,6 +44,10 @@ export const MOODS: readonly MoodDefinition[] = [
     label: "Com a galera",
     shortLabel: "Com a galera",
     description: "Mesas animadas, pratos para dividir e conversa alta.",
+    imageUrl:
+      "https://images.unsplash.com/photo-1528605248644-14dd04022da1?auto=format&fit=crop&w=800&q=80",
+    imageAlt:
+      "Grupo de amigos reunidos sorrindo e compartilhando pratos e bebidas em mesa descontraída",
     iconName: "Users",
   },
   {
@@ -45,6 +55,10 @@ export const MOODS: readonly MoodDefinition[] = [
     label: "Com a família",
     shortLabel: "Com a família",
     description: "Espaço confortável para todas as idades e programas leves.",
+    imageUrl:
+      "https://images.unsplash.com/photo-1576506295286-5cda18df43e7?auto=format&fit=crop&w=800&q=80",
+    imageAlt:
+      "Sorvete artesanal na casquinha em passeio gastronômico acolhedor para aproveitar em família",
     iconName: "Baby",
   },
   {
@@ -52,6 +66,10 @@ export const MOODS: readonly MoodDefinition[] = [
     label: "Curtir a noite",
     shortLabel: "Curtir a noite",
     description: "Drinques, música ao vivo, rooftops e energia noturna.",
+    imageUrl:
+      "https://images.unsplash.com/photo-1566417713940-fe7c737a9ef2?auto=format&fit=crop&w=800&q=80",
+    imageAlt:
+      "Bartender preparando drinque em balcão de bar com iluminação noturna vibrante",
     iconName: "MoonStar",
   },
   {
@@ -59,6 +77,10 @@ export const MOODS: readonly MoodDefinition[] = [
     label: "Café e conversa",
     shortLabel: "Café e conversa",
     description: "Grãos especiais, brunch e cantinhos tranquilos sem pressa.",
+    imageUrl:
+      "https://images.unsplash.com/photo-1445116572660-236099ec97a0?auto=format&fit=crop&w=800&q=80",
+    imageAlt:
+      "Mesa de madeira com prensa francesa, xícaras de café e plantas em cafeteria tranquila",
     iconName: "Coffee",
   },
   {
@@ -66,6 +88,10 @@ export const MOODS: readonly MoodDefinition[] = [
     label: "Comemorar",
     shortLabel: "Comemorar",
     description: "Aniversários, conquistas e brindes que pedem um lugar especial.",
+    imageUrl:
+      "https://images.unsplash.com/photo-1510812431401-41d2bd2722f3?auto=format&fit=crop&w=800&q=80",
+    imageAlt:
+      "Pessoas erguendo taças de vinho em um brinde festivo para comemorar uma ocasião especial",
     iconName: "Sparkles",
   },
   {
@@ -73,6 +99,10 @@ export const MOODS: readonly MoodDefinition[] = [
     label: "Experiências novas",
     shortLabel: "Experiências",
     description: "Sabores autorais, cozinhas do mundo e ambientes temáticos.",
+    imageUrl:
+      "https://images.unsplash.com/photo-1529543544282-ea669407fca3?auto=format&fit=crop&w=800&q=80",
+    imageAlt:
+      "Prato autoral com apresentação gastronômica diferenciada harmonizado com taças de vinho",
     iconName: "Compass",
   },
 ];
@@ -367,10 +397,31 @@ export function expandExperiencePreset(slug: string): SearchFilters | null {
   return normalizeFilters(preset.filters);
 }
 
-export const EXAMPLE_QUERIES: readonly string[] = [
-  "Quero sair com minha esposa hoje, em um lugar romântico, tranquilo e com algum desconto",
-  "Quero encontrar uma hamburgueria para sair com amigos",
-  "Quero levar minha filha para conhecer uma sorveteria",
-  "Quero um café tranquilo para conversar em Pinheiros",
-  "Quero comemorar um aniversário com a turma até R$ 150 por pessoa",
+export interface QuickSearchSuggestion {
+  label: string;
+  query: string;
+}
+
+export const QUICK_SEARCH_SUGGESTIONS: readonly QuickSearchSuggestion[] = [
+  {
+    label: "Um date romântico",
+    query:
+      "Quero sair para um date romântico em um lugar intimista e tranquilo com desconto",
+  },
+  {
+    label: "Um rolê com amigos",
+    query: "Quero encontrar uma hamburgueria ou bar animado para sair com amigos",
+  },
+  {
+    label: "Um café tranquilo",
+    query: "Quero um café tranquilo para conversar",
+  },
+  {
+    label: "Um programa em família",
+    query: "Quero levar minha família para conhecer uma sorveteria ou restaurante acolhedor",
+  },
 ];
+
+export const EXAMPLE_QUERIES: readonly string[] = QUICK_SEARCH_SUGGESTIONS.map(
+  (item) => item.query
+);
