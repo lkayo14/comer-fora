@@ -6,10 +6,12 @@ import { useRouter } from "next/navigation";
 import {
   AMBIENCE_LABELS,
   CUISINE_LABELS,
+  CUISINES,
   NEIGHBORHOODS,
   OCCASION_LABELS,
   OCCASIONS,
   WHEN_LABELS,
+  type Cuisine,
   type Neighborhood,
   type Occasion,
 } from "@/modules/restaurants/domain/vocabulary";
@@ -183,6 +185,14 @@ export function FilterBar({ filters, sort, source }: FilterBarProps) {
     );
   }
 
+  function toggleCuisine(cuisine: Cuisine) {
+    const exists = filters.cuisines.includes(cuisine);
+    const next = exists
+      ? filters.cuisines.filter((c) => c !== cuisine)
+      : [...filters.cuisines, cuisine];
+    navigateWith(normalizeFilters({ ...filters, cuisines: next }));
+  }
+
   return (
     <div className="space-y-4 rounded-3xl border border-border bg-surface p-4 sm:p-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -247,6 +257,46 @@ export function FilterBar({ filters, sort, source }: FilterBarProps) {
         </div>
       </div>
 
+      {/* Faixa rápida clássica por tipo de comida (sem chamar IA) */}
+      <div
+        role="group"
+        aria-label="Filtrar por tipo de comida"
+        className="no-scrollbar flex items-center gap-2 overflow-x-auto border-t border-border/70 pt-3"
+      >
+        <button
+          type="button"
+          aria-pressed={filters.cuisines.length === 0}
+          onClick={() => navigateWith(normalizeFilters({ ...filters, cuisines: [] }))}
+          className={cn(
+            "min-h-9 shrink-0 rounded-full border px-3.5 text-xs font-semibold transition-colors",
+            filters.cuisines.length === 0
+              ? "border-ink bg-ink text-white"
+              : "border-border bg-cream text-ink-muted hover:text-ink"
+          )}
+        >
+          Todas as comidas
+        </button>
+        {CUISINES.map((cuisine) => {
+          const active = filters.cuisines.includes(cuisine);
+          return (
+            <button
+              key={cuisine}
+              type="button"
+              aria-pressed={active}
+              onClick={() => toggleCuisine(cuisine)}
+              className={cn(
+                "min-h-9 shrink-0 rounded-full border px-3.5 text-xs font-medium transition-colors",
+                active
+                  ? "border-coral bg-coral text-white"
+                  : "border-border bg-cream text-ink-muted hover:border-coral/40 hover:text-ink"
+              )}
+            >
+              {CUISINE_LABELS[cuisine]}
+            </button>
+          );
+        })}
+      </div>
+
       {panelOpen ? (
         <div className="space-y-5 border-t border-border pt-4">
           {/* Ocasiões */}
@@ -269,6 +319,34 @@ export function FilterBar({ filters, sort, source }: FilterBarProps) {
                     )}
                   >
                     {OCCASION_LABELS[occ]}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Culinária / Tipo de comida */}
+          <div>
+            <p className="text-xs font-semibold text-ink">
+              Tipo de comida / Culinária
+            </p>
+            <div className="mt-2 flex flex-wrap gap-2">
+              {CUISINES.map((cuisine) => {
+                const active = filters.cuisines.includes(cuisine);
+                return (
+                  <button
+                    key={cuisine}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => toggleCuisine(cuisine)}
+                    className={cn(
+                      "min-h-9 rounded-full border px-3.5 text-xs font-medium transition-colors",
+                      active
+                        ? "border-coral bg-coral text-white"
+                        : "border-border bg-cream text-ink-muted hover:text-ink"
+                    )}
+                  >
+                    {CUISINE_LABELS[cuisine]}
                   </button>
                 );
               })}

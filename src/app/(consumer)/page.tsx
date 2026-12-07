@@ -6,6 +6,10 @@ import { getOptionalUser } from "@/infrastructure/supabase/auth";
 import { createRequestContainer } from "@/server/container";
 import { SearchBox } from "@/modules/discovery/ui/search-box";
 import { MoodExplorer } from "@/modules/discovery/ui/mood-explorer";
+import {
+  CUISINE_LABELS,
+  CUISINES,
+} from "@/modules/restaurants/domain/vocabulary";
 import { RestaurantCard } from "@/modules/restaurants/ui/restaurant-card";
 import { RestaurantGridSkeleton } from "@/shared/ui/skeleton";
 
@@ -114,6 +118,29 @@ export default function HomePage() {
         <Suspense fallback={<RestaurantGridSkeleton count={4} />}>
           <FeaturedExperiences />
         </Suspense>
+      </section>
+
+      {/* Acesso rápido clássico por tipo de comida (abaixo dos destaques, sem competir com os Moods) */}
+      <section aria-labelledby="cuisines-heading" className="space-y-4">
+        <div className="flex items-end justify-between gap-4">
+          <h2
+            id="cuisines-heading"
+            className="text-lg font-bold tracking-tight text-ink sm:text-xl"
+          >
+            Ou explore por tipo de comida
+          </h2>
+        </div>
+        <div className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0">
+          {CUISINES.map((cuisine) => (
+            <Link
+              key={cuisine}
+              href={`/explore?cuisine=${cuisine}`}
+              className="inline-flex min-h-10 shrink-0 items-center rounded-full border border-border bg-surface px-4 text-xs font-semibold text-ink-muted transition-colors hover:border-coral/40 hover:bg-coral-soft hover:text-coral-text"
+            >
+              {CUISINE_LABELS[cuisine]}
+            </Link>
+          ))}
+        </div>
       </section>
     </div>
   );
