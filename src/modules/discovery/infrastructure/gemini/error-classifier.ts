@@ -127,9 +127,14 @@ export function classifyGeminiError(err: unknown): ClassifiedAiError {
     return buildClassification("rate_limited", 429, retryAfterMs);
   }
 
-  // Erros transitórios 5xx
-  if (status !== undefined && status >= 500 && status <= 504) {
-    return buildClassification("server_error", status, retryAfterMs);
+  // Erros transitórios 5xx / alta demanda (UNAVAILABLE)
+  if (
+    (status !== undefined && status >= 500 && status <= 504) ||
+    lower.includes("unavailable") ||
+    lower.includes("high demand") ||
+    lower.includes("overloaded")
+  ) {
+    return buildClassification("server_error", status ?? 503, retryAfterMs);
   }
 
   // Erros de rede / DNS / conexão

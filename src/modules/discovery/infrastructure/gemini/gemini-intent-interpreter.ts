@@ -1,4 +1,4 @@
-import type { GoogleGenAI } from "@google/genai";
+import { ThinkingLevel, type GoogleGenAI } from "@google/genai";
 import type { IntentInterpreter } from "../../domain/intent-interpreter";
 import type {
   AiUsageMetadata,
@@ -17,7 +17,7 @@ import {
 export interface GeminiInterpreterConfig {
   model: string;
   maxOutputTokens: number;
-  thinkingBudget?: number;
+  thinkingLevel?: ThinkingLevel;
 }
 
 const BLOCKED_FINISH_REASONS = new Set([
@@ -52,9 +52,9 @@ export class GeminiIntentInterpreter implements IntentInterpreter {
         responseJsonSchema: GEMINI_RESPONSE_JSON_SCHEMA,
         temperature: 0,
         maxOutputTokens: this.config.maxOutputTokens,
-        ...(this.config.thinkingBudget !== undefined
-          ? { thinkingConfig: { thinkingBudget: this.config.thinkingBudget } }
-          : {}),
+        thinkingConfig: {
+          thinkingLevel: this.config.thinkingLevel ?? ThinkingLevel.MINIMAL,
+        },
         abortSignal: signal,
       },
     });
