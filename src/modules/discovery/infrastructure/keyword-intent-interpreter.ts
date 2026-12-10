@@ -9,6 +9,7 @@ import {
   normalizeFilters,
   type SearchFilters,
 } from "../domain/search-filters";
+import { extractConstraintModifiers } from "../domain/deterministic-resolver";
 import type { InterpretIntentResult } from "../domain/interpretation";
 
 function normalizeText(input: string): string {
@@ -121,7 +122,9 @@ const NEIGHBORHOOD_PATTERNS: Array<{ neighborhood: Neighborhood; pattern: RegExp
  */
 export class KeywordIntentInterpreter {
   interpret(query: string): InterpretIntentResult {
+    const { modifiers, remainingText } = extractConstraintModifiers(query);
     const normalized = normalizeText(query);
+    const normalizedRemaining = normalizeText(remainingText);
 
     let occasion: Occasion | null = null;
     for (const entry of OCCASION_PATTERNS) {
@@ -138,9 +141,11 @@ export class KeywordIntentInterpreter {
       }
     }
 
+    const excludedSet = new Set(modifiers.excludedCuisines);
     const cuisines: Cuisine[] = [];
     for (const entry of CUISINE_PATTERNS) {
-      if (entry.patterns.some((p) => p.test(normalized))) {
+      if (excludedSet.has(entry.cuisine)) continue;
+      if (entry.patterns.some((p) => p.test(normalizedRemaining))) {
         cuisines.push(entry.cuisine);
       }
     }
@@ -183,12 +188,34 @@ export class KeywordIntentInterpreter {
       partySize = 2;
     }
 
-    const benefit = /\bdesconto\b|\bbeneficio\b|\bpromocao\b|\bvantagem\b|\bcupom\b/.test(normalized);
-    const reservation = /\breserva\b|\breservar\b|\bgarantir mesa\b/.test(normalized);
-    const familyFriendly = /\bfilh[oa]s?\b|\bcriancas?\b|\bkids\b|\bfamilia\b/.test(normalized);
+    const benefit = modifiers.negatedRequirements.benefit
+      ? false
+      : modifiers.preferences.benefit
+        ? false
+        : modifiers.requirements.benefit ||
+          /\bdesconto\b|\bbeneficio\b|\bpromocao\b|\bvantagem\b|\bcupom\b/.test(
+            normalizedRemaining
+          );
+    const reservation = modifiers.negatedRequirements.reservation
+      ? false
+      : modifiers.preferences.reservation
+        ? false
+        : modifiers.requirements.reservation ||
+          /\breserva\b|\breservar\b|\bgarantir mesa\b/.test(normalizedRemaining);
+    const familyFriendly = modifiers.negatedRequirements.familyFriendly
+      ? false
+      : modifiers.preferences.familyFriendly
+        ? false
+        : modifiers.requirements.familyFriendly ||
+          /\bfilh[oa]s?\b|\bcriancas?\b|\bkids\b|\bfamilia\b/.test(
+            normalizedRemaining
+          );
 
     const hasReliableSignal =
-      occasion !== null || cuisines.length > 0 || ambience.length > 0;
+      occasion !== null ||
+      cuisines.length > 0 ||
+      ambience.length > 0 ||
+      modifiers.excludedCuisines.length > 0;
 
     if (!hasReliableSignal) {
       return {
@@ -204,6 +231,7 @@ export class KeywordIntentInterpreter {
       occasion,
       ambience: ambience.slice(0, 4),
       cuisines: cuisines.slice(0, 3),
+      excludedCuisines: modifiers.excludedCuisines.slice(0, 3),
       neighborhoods: neighborhoods.slice(0, 3),
       partySize,
       when,
@@ -214,6 +242,7 @@ export class KeywordIntentInterpreter {
         reservation,
         familyFriendly,
       },
+      preferences: modifiers.preferences,
     });
 
     return {

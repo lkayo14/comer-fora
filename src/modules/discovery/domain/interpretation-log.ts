@@ -1,7 +1,7 @@
 import type {
   AiErrorCode,
+  AiLogSource,
   FallbackReason,
-  InterpretationSource,
   InterpretationStatus,
 } from "./interpretation";
 
@@ -14,7 +14,7 @@ export interface AiInterpretationLogRecord {
   userId: string;
   model: string;
   promptVersion: string;
-  source: InterpretationSource;
+  source: AiLogSource;
   status: InterpretationStatus;
   geminiCalled: boolean;
   cacheHit: boolean;

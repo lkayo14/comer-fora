@@ -51,4 +51,32 @@ describe("search-filters URL serialization", () => {
     expect(filters?.occasion).toBe("family");
     expect(filters?.cuisines).toContain("ice_cream");
   });
+
+  it("serializa e faz parse de q, excludedCuisines, preferences e novas origens determinísticas/híbridas", () => {
+    const filters = normalizeFilters({
+      q: "Osteria Lume",
+      cuisines: ["italian", "japanese"],
+      excludedCuisines: ["japanese"],
+      requirements: {
+        benefit: false,
+        reservation: true,
+        familyFriendly: false,
+      },
+      preferences: {
+        benefit: true,
+        reservation: true, // deve ser zerado porque reservation já é obrigatório
+        familyFriendly: false,
+      },
+    });
+
+    expect(filters.cuisines).toEqual(["italian"]);
+    expect(filters.excludedCuisines).toEqual(["japanese"]);
+    expect(filters.preferences.benefit).toBe(true);
+    expect(filters.preferences.reservation).toBe(false);
+
+    const qs = serializeFiltersToQueryString(filters, { source: "hybrid" });
+    const parsed = parseFiltersFromSearchParams(new URLSearchParams(qs));
+    expect(parsed.filters).toEqual(filters);
+    expect(parsed.source).toBe("hybrid");
+  });
 });

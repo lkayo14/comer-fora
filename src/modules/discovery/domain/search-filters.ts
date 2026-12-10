@@ -13,29 +13,46 @@ import {
   type WhenOption,
 } from "@/modules/restaurants/domain/vocabulary";
 
+export const MAX_NAME_QUERY_CHARS = 100;
+
 export interface SearchRequirements {
   benefit: boolean;
   reservation: boolean;
   familyFriendly: boolean;
 }
 
+export interface SearchPreferences {
+  benefit: boolean;
+  reservation: boolean;
+  familyFriendly: boolean;
+}
+
 export interface SearchFilters {
+  /** Termo de busca por nome de estabelecimento, controlado exclusivamente pela aplicação (nunca pela IA). */
+  q: string | null;
   occasion: Occasion | null;
   ambience: AmbienceTag[];
   cuisines: Cuisine[];
+  /** Culinárias explicitamente negadas pelo consumidor (ex.: "não quero comida japonesa"). */
+  excludedCuisines: Cuisine[];
   neighborhoods: Neighborhood[];
   partySize: number | null;
   when: WhenOption | null;
   budgetMaxPerPerson: number | null;
   priceLevelMax: PriceLevel | null;
+  /** Exigências obrigatórias (hard criteria): excluem estabelecimentos que não atendem. */
   requirements: SearchRequirements;
+  /** Preferências desejáveis (soft criteria): pontuam no ranking sem descartar estabelecimentos compatíveis. */
+  preferences: SearchPreferences;
 }
 
 export function createEmptyFilters(): SearchFilters {
   return {
+    q: null,
     occasion: null,
     ambience: [],
     cuisines: [],
+    excludedCuisines: [],
     neighborhoods: [],
     partySize: null,
     when: null,
@@ -46,13 +63,45 @@ export function createEmptyFilters(): SearchFilters {
       reservation: false,
       familyFriendly: false,
     },
+    preferences: {
+      benefit: false,
+      reservation: false,
+      familyFriendly: false,
+    },
   };
 }
 
+const CONTROL_CHARS_REGEX = /[\u0000-\u001F\u007F]/g;
+
+export function sanitizeNameQuery(raw: string | null | undefined): string | null {
+  if (typeof raw !== "string") return null;
+  const cleaned = raw
+    .replace(CONTROL_CHARS_REGEX, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (cleaned.length === 0) return null;
+  return cleaned.slice(0, MAX_NAME_QUERY_CHARS);
+}
+
+const booleanTripleSchema = z
+  .object({
+    benefit: z.boolean().default(false),
+    reservation: z.boolean().default(false),
+    familyFriendly: z.boolean().default(false),
+  })
+  .default({ benefit: false, reservation: false, familyFriendly: false });
+
 export const searchFiltersSchema = z.object({
+  q: z
+    .string()
+    .max(MAX_NAME_QUERY_CHARS)
+    .nullable()
+    .default(null)
+    .transform((v) => sanitizeNameQuery(v)),
   occasion: z.enum(OCCASIONS).nullable().default(null),
   ambience: z.array(z.enum(AMBIENCE_TAGS)).max(6).default([]),
   cuisines: z.array(z.enum(CUISINES)).max(6).default([]),
+  excludedCuisines: z.array(z.enum(CUISINES)).max(6).default([]),
   neighborhoods: z.array(z.enum(NEIGHBORHOODS)).max(6).default([]),
   partySize: z.number().int().min(1).max(20).nullable().default(null),
   when: z.enum(WHEN_OPTIONS).nullable().default(null),
@@ -61,13 +110,8 @@ export const searchFiltersSchema = z.object({
     .union([z.literal(1), z.literal(2), z.literal(3), z.literal(4)])
     .nullable()
     .default(null),
-  requirements: z
-    .object({
-      benefit: z.boolean().default(false),
-      reservation: z.boolean().default(false),
-      familyFriendly: z.boolean().default(false),
-    })
-    .default({ benefit: false, reservation: false, familyFriendly: false }),
+  requirements: booleanTripleSchema,
+  preferences: booleanTripleSchema,
 });
 
 function dedupe<T>(items: readonly T[]): T[] {
@@ -76,28 +120,48 @@ function dedupe<T>(items: readonly T[]): T[] {
 
 export function normalizeFilters(input: Partial<SearchFilters>): SearchFilters {
   const base = createEmptyFilters();
+  const excludedCuisines = dedupe(input.excludedCuisines ?? base.excludedCuisines);
+  const excludedSet = new Set<Cuisine>(excludedCuisines);
+  const cuisines = dedupe(input.cuisines ?? base.cuisines).filter(
+    (cuisine) => !excludedSet.has(cuisine)
+  );
+
+  const reqBenefit = Boolean(input.requirements?.benefit);
+  const reqReservation = Boolean(input.requirements?.reservation);
+  const reqFamily = Boolean(input.requirements?.familyFriendly);
+
   return {
+    q: sanitizeNameQuery(input.q ?? base.q),
     occasion: input.occasion ?? base.occasion,
     ambience: dedupe(input.ambience ?? base.ambience),
-    cuisines: dedupe(input.cuisines ?? base.cuisines),
+    cuisines,
+    excludedCuisines,
     neighborhoods: dedupe(input.neighborhoods ?? base.neighborhoods),
     partySize: input.partySize ?? base.partySize,
     when: input.when ?? base.when,
     budgetMaxPerPerson: input.budgetMaxPerPerson ?? base.budgetMaxPerPerson,
     priceLevelMax: input.priceLevelMax ?? base.priceLevelMax,
     requirements: {
-      benefit: Boolean(input.requirements?.benefit),
-      reservation: Boolean(input.requirements?.reservation),
-      familyFriendly: Boolean(input.requirements?.familyFriendly),
+      benefit: reqBenefit,
+      reservation: reqReservation,
+      familyFriendly: reqFamily,
+    },
+    // Exigência obrigatória prevalece sobre preferência para evitar redundância
+    preferences: {
+      benefit: reqBenefit ? false : Boolean(input.preferences?.benefit),
+      reservation: reqReservation ? false : Boolean(input.preferences?.reservation),
+      familyFriendly: reqFamily ? false : Boolean(input.preferences?.familyFriendly),
     },
   };
 }
 
 export function hasAnyDiscoverySignal(filters: SearchFilters): boolean {
   return (
+    filters.q !== null ||
     filters.occasion !== null ||
     filters.ambience.length > 0 ||
     filters.cuisines.length > 0 ||
+    filters.excludedCuisines.length > 0 ||
     filters.neighborhoods.length > 0 ||
     filters.budgetMaxPerPerson !== null ||
     filters.priceLevelMax !== null ||
@@ -105,29 +169,49 @@ export function hasAnyDiscoverySignal(filters: SearchFilters): boolean {
     filters.when !== null ||
     filters.requirements.benefit ||
     filters.requirements.reservation ||
-    filters.requirements.familyFriendly
+    filters.requirements.familyFriendly ||
+    filters.preferences.benefit ||
+    filters.preferences.reservation ||
+    filters.preferences.familyFriendly
   );
 }
 
 export function hasStrongDiscoverySignal(filters: SearchFilters): boolean {
   return (
+    filters.q !== null ||
     filters.occasion !== null ||
     filters.ambience.length > 0 ||
     filters.cuisines.length > 0 ||
+    filters.excludedCuisines.length > 0 ||
     filters.neighborhoods.length > 0 ||
     filters.budgetMaxPerPerson !== null ||
     filters.requirements.benefit ||
     filters.requirements.reservation ||
-    filters.requirements.familyFriendly
+    filters.requirements.familyFriendly ||
+    filters.preferences.benefit ||
+    filters.preferences.reservation ||
+    filters.preferences.familyFriendly
   );
 }
 
 export type SortOrder = "relevance" | "price_asc" | "price_desc";
 
+export const EXPLORE_SOURCES = [
+  "ai",
+  "fallback",
+  "manual",
+  "mood",
+  "catalog",
+  "deterministic",
+  "hybrid",
+] as const;
+
+export type ExploreSource = (typeof EXPLORE_SOURCES)[number];
+
 export interface ExploreQueryState {
   filters: SearchFilters;
   experienceSlug: string | null;
-  source: "ai" | "fallback" | "manual" | "mood" | null;
+  source: ExploreSource | null;
   sort: SortOrder;
 }
 
@@ -181,11 +265,8 @@ export function parseFiltersFromSearchParams(
 
   const sourceRaw = getParam(params, "source");
   const source =
-    sourceRaw === "ai" ||
-    sourceRaw === "fallback" ||
-    sourceRaw === "manual" ||
-    sourceRaw === "mood"
-      ? sourceRaw
+    sourceRaw && (EXPLORE_SOURCES as readonly string[]).includes(sourceRaw)
+      ? (sourceRaw as ExploreSource)
       : null;
 
   const sortRaw = getParam(params, "sort");
@@ -195,9 +276,11 @@ export function parseFiltersFromSearchParams(
   const experienceSlug = getParam(params, "experience");
 
   const filters = normalizeFilters({
+    q: sanitizeNameQuery(getParam(params, "q")),
     occasion,
     ambience: parseList(getParam(params, "ambience"), AMBIENCE_TAGS),
     cuisines: parseList(getParam(params, "cuisine"), CUISINES),
+    excludedCuisines: parseList(getParam(params, "excludeCuisine"), CUISINES),
     neighborhoods: parseList(getParam(params, "neighborhood"), NEIGHBORHOODS),
     partySize: parseIntInRange(getParam(params, "party"), 1, 20),
     when,
@@ -207,6 +290,11 @@ export function parseFiltersFromSearchParams(
       benefit: getParam(params, "benefit") === "1",
       reservation: getParam(params, "reservation") === "1",
       familyFriendly: getParam(params, "family") === "1",
+    },
+    preferences: {
+      benefit: getParam(params, "prefBenefit") === "1",
+      reservation: getParam(params, "prefReservation") === "1",
+      familyFriendly: getParam(params, "prefFamily") === "1",
     },
   });
 
@@ -221,15 +309,19 @@ export function parseFiltersFromSearchParams(
 export function serializeFiltersToQueryString(
   filters: SearchFilters,
   options?: {
-    source?: "ai" | "fallback" | "manual" | "mood" | null;
+    source?: ExploreSource | null;
     experienceSlug?: string | null;
     sort?: SortOrder;
   }
 ): string {
   const qs = new URLSearchParams();
+  if (filters.q) qs.set("q", filters.q);
   if (filters.occasion) qs.set("occasion", filters.occasion);
   if (filters.ambience.length > 0) qs.set("ambience", dedupe(filters.ambience).join(","));
   if (filters.cuisines.length > 0) qs.set("cuisine", dedupe(filters.cuisines).join(","));
+  if (filters.excludedCuisines.length > 0) {
+    qs.set("excludeCuisine", dedupe(filters.excludedCuisines).join(","));
+  }
   if (filters.neighborhoods.length > 0) {
     qs.set("neighborhood", dedupe(filters.neighborhoods).join(","));
   }
@@ -240,6 +332,15 @@ export function serializeFiltersToQueryString(
   if (filters.requirements.benefit) qs.set("benefit", "1");
   if (filters.requirements.reservation) qs.set("reservation", "1");
   if (filters.requirements.familyFriendly) qs.set("family", "1");
+  if (filters.preferences.benefit && !filters.requirements.benefit) {
+    qs.set("prefBenefit", "1");
+  }
+  if (filters.preferences.reservation && !filters.requirements.reservation) {
+    qs.set("prefReservation", "1");
+  }
+  if (filters.preferences.familyFriendly && !filters.requirements.familyFriendly) {
+    qs.set("prefFamily", "1");
+  }
   if (options?.experienceSlug) qs.set("experience", options.experienceSlug);
   if (options?.source) qs.set("source", options.source);
   if (options?.sort && options.sort !== "relevance") qs.set("sort", options.sort);

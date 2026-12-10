@@ -1,11 +1,16 @@
-import { AlertTriangle, Clock, Sparkles } from "lucide-react";
 import {
-  STATIC_NOTICE_MESSAGES,
-} from "../domain/interpretation";
+  AlertTriangle,
+  Clock,
+  Search,
+  SlidersHorizontal,
+  Sparkles,
+} from "lucide-react";
+import { STATIC_NOTICE_MESSAGES } from "../domain/interpretation";
 import type { WhenOption } from "@/modules/restaurants/domain/vocabulary";
+import type { ExploreSource } from "../domain/search-filters";
 
 interface InterpretationNoticeProps {
-  source: "ai" | "fallback" | "manual" | "mood" | null;
+  source: ExploreSource | null;
   when: WhenOption | null;
 }
 
@@ -50,6 +55,30 @@ export function InterpretationNotice({
               {STATIC_NOTICE_MESSAGES.ai_unavailable_manual}
             </p>
           </div>
+        </div>
+      ) : null}
+
+      {source === "catalog" ? (
+        <div className="inline-flex items-center gap-2 rounded-full border border-border bg-surface px-3.5 py-1.5 text-xs font-semibold text-ink-muted">
+          <Search className="h-3.5 w-3.5 text-coral" aria-hidden="true" />
+          Busca direta no catálogo · sem chamada à IA
+        </div>
+      ) : null}
+
+      {source === "deterministic" ? (
+        <div className="inline-flex items-center gap-2 rounded-full border border-border bg-surface px-3.5 py-1.5 text-xs font-semibold text-ink-muted">
+          <SlidersHorizontal
+            className="h-3.5 w-3.5 text-coral"
+            aria-hidden="true"
+          />
+          Filtros aplicados diretamente · sem chamada à IA
+        </div>
+      ) : null}
+
+      {source === "hybrid" ? (
+        <div className="inline-flex items-center gap-2 rounded-full bg-coral-soft px-3.5 py-1.5 text-xs font-semibold text-coral-text">
+          <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+          Busca híbrida: catálogo + interpretação com IA · ajuste livremente abaixo
         </div>
       ) : null}
 

@@ -2,10 +2,12 @@ import "server-only";
 import { getServerEnv } from "@/infrastructure/env";
 import { getGeminiClient } from "@/infrastructure/gemini/client";
 import {
-  createSupabaseServerClient,
+  createSupabaseServerClientWithMeta,
   type AppSupabaseClient,
 } from "@/infrastructure/supabase/server-client";
-import { SupabaseRestaurantRepository } from "@/modules/restaurants/infrastructure/supabase-restaurant-repository";
+import type { RestaurantRepository } from "@/modules/restaurants/domain/restaurant-repository";
+import { getCachedPublicCatalog } from "@/modules/restaurants/infrastructure/cached-catalog";
+import { CachedRestaurantRepository } from "@/modules/restaurants/infrastructure/cached-restaurant-repository";
 import { SupabaseInteractionsRepository } from "@/modules/interactions/infrastructure/supabase-interactions-repository";
 import { SupabaseInterpretationLogRepository } from "@/modules/discovery/infrastructure/supabase-interpretation-log";
 import { GeminiIntentInterpreter } from "@/modules/discovery/infrastructure/gemini/gemini-intent-interpreter";
@@ -30,7 +32,8 @@ const sharedKeywordInterpreter = new KeywordIntentInterpreter();
 
 export interface RequestContainer {
   supabase: AppSupabaseClient;
-  restaurants: SupabaseRestaurantRepository;
+  hasAuthCookie: boolean;
+  restaurants: RestaurantRepository;
   interactions: SupabaseInteractionsRepository;
   searchRestaurants: SearchRestaurantsUseCase;
   interpretIntent: InterpretIntentUseCase;
@@ -43,13 +46,18 @@ export interface RequestContainer {
 
 /**
  * Composition root por request: único ponto que conhece as implementações concretas.
- * Cada request recebe um Supabase server client vinculado aos cookies daquele usuário.
+ * - Catálogo público (`restaurants`): lido via `CachedRestaurantRepository` (`"use cache: remote"`,
+ *   cliente público anon sem cookies, zero dados pessoais).
+ * - Interações e telemetria por usuário: usam sempre o `supabase` autenticado vinculado aos cookies
+ *   do request atual sob RLS `auth.uid() = user_id`.
  */
 export async function createRequestContainer(): Promise<RequestContainer> {
   const env = getServerEnv();
-  const supabase = await createSupabaseServerClient();
+  const { supabase, hasAuthCookie } = await createSupabaseServerClientWithMeta();
 
-  const restaurants = new SupabaseRestaurantRepository(supabase);
+  const restaurants: RestaurantRepository = new CachedRestaurantRepository(
+    getCachedPublicCatalog
+  );
   const interactions = new SupabaseInteractionsRepository(supabase);
   const interpretationLog = new SupabaseInterpretationLogRepository(supabase);
 
@@ -63,6 +71,7 @@ export async function createRequestContainer(): Promise<RequestContainer> {
 
   return {
     supabase,
+    hasAuthCookie,
     restaurants,
     interactions,
     searchRestaurants: new SearchRestaurantsUseCase(restaurants),
@@ -71,6 +80,7 @@ export async function createRequestContainer(): Promise<RequestContainer> {
       keywordFallback: sharedKeywordInterpreter,
       logRepository: interpretationLog,
       interactionsRepository: interactions,
+      restaurantRepository: restaurants,
       cache: sharedInterpretationCache,
       circuitBreaker: sharedCircuitBreaker,
       limits: {

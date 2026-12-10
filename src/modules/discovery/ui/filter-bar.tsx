@@ -1,7 +1,7 @@
 "use client";
 
-import { SlidersHorizontal, X } from "lucide-react";
-import { useState } from "react";
+import { Loader2, SlidersHorizontal, X } from "lucide-react";
+import { useOptimistic, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import {
   AMBIENCE_LABELS,
@@ -19,6 +19,7 @@ import {
   createEmptyFilters,
   normalizeFilters,
   serializeFiltersToQueryString,
+  type ExploreSource,
   type SearchFilters,
   type SortOrder,
 } from "../domain/search-filters";
@@ -27,7 +28,7 @@ import { cn } from "@/shared/utils";
 interface FilterBarProps {
   filters: SearchFilters;
   sort: SortOrder;
-  source: "ai" | "fallback" | "manual" | "mood" | null;
+  source: ExploreSource | null;
 }
 
 const BUDGET_PRESETS = [60, 100, 150, 220, 350] as const;
@@ -35,171 +36,274 @@ const BUDGET_PRESETS = [60, 100, 150, 220, 350] as const;
 /**
  * Barra "Entendemos assim" + painel manual de ajustes.
  * Toda alteração navega apenas via querystring — ZERO chamadas de IA.
+ * Usa `useOptimistic` + `useTransition` para feedback visual no próximo frame,
+ * preservando `router.push(..., { scroll: false })` para filtros (botão Voltar intacto)
+ * e `router.replace(..., { scroll: false })` apenas para ordenação (`sort`).
  */
 export function FilterBar({ filters, sort, source }: FilterBarProps) {
   const [panelOpen, setPanelOpen] = useState(false);
+  const [isPending, startTransition] = useTransition();
+  const [optimisticState, setOptimisticState] = useOptimistic(
+    { filters, sort },
+    (_current, next: { filters: SearchFilters; sort: SortOrder }) => next
+  );
   const router = useRouter();
 
-  function navigateWith(nextFilters: SearchFilters, nextSort: SortOrder = sort) {
+  const activeFilters = optimisticState.filters;
+  const activeSort = optimisticState.sort;
+
+  function navigateWith(
+    nextFilters: SearchFilters,
+    nextSort: SortOrder = activeSort,
+    navigationMode: "push" | "replace" = "push"
+  ) {
     const qs = serializeFiltersToQueryString(nextFilters, {
       sort: nextSort,
       source: source === "fallback" ? "fallback" : null,
     });
-    router.push(`/explore${qs}`);
+    const targetUrl = `/explore${qs}`;
+    startTransition(() => {
+      setOptimisticState({ filters: nextFilters, sort: nextSort });
+      if (navigationMode === "replace") {
+        router.replace(targetUrl, { scroll: false });
+      } else {
+        router.push(targetUrl, { scroll: false });
+      }
+    });
   }
 
   const chips: Array<{ key: string; label: string; onRemove: () => void }> = [];
 
-  if (filters.occasion) {
+  if (activeFilters.q) {
     chips.push({
-      key: `occ-${filters.occasion}`,
-      label: `Ocasião: ${OCCASION_LABELS[filters.occasion]}`,
-      onRemove: () => navigateWith(normalizeFilters({ ...filters, occasion: null })),
+      key: `q-${activeFilters.q}`,
+      label: `Nome: "${activeFilters.q}"`,
+      onRemove: () => navigateWith(normalizeFilters({ ...activeFilters, q: null })),
     });
   }
 
-  for (const tag of filters.ambience) {
+  if (activeFilters.occasion) {
+    chips.push({
+      key: `occ-${activeFilters.occasion}`,
+      label: `Ocasião: ${OCCASION_LABELS[activeFilters.occasion]}`,
+      onRemove: () => navigateWith(normalizeFilters({ ...activeFilters, occasion: null })),
+    });
+  }
+
+  for (const tag of activeFilters.ambience) {
     chips.push({
       key: `amb-${tag}`,
       label: `Clima: ${AMBIENCE_LABELS[tag]}`,
       onRemove: () =>
         navigateWith(
           normalizeFilters({
-            ...filters,
-            ambience: filters.ambience.filter((t) => t !== tag),
+            ...activeFilters,
+            ambience: activeFilters.ambience.filter((t) => t !== tag),
           })
         ),
     });
   }
 
-  for (const cuisine of filters.cuisines) {
+  for (const cuisine of activeFilters.cuisines) {
     chips.push({
       key: `cui-${cuisine}`,
       label: CUISINE_LABELS[cuisine],
       onRemove: () =>
         navigateWith(
           normalizeFilters({
-            ...filters,
-            cuisines: filters.cuisines.filter((c) => c !== cuisine),
+            ...activeFilters,
+            cuisines: activeFilters.cuisines.filter((c) => c !== cuisine),
           })
         ),
     });
   }
 
-  for (const hood of filters.neighborhoods) {
+  for (const cuisine of activeFilters.excludedCuisines) {
+    chips.push({
+      key: `exc-cui-${cuisine}`,
+      label: `Sem ${CUISINE_LABELS[cuisine]}`,
+      onRemove: () =>
+        navigateWith(
+          normalizeFilters({
+            ...activeFilters,
+            excludedCuisines: activeFilters.excludedCuisines.filter(
+              (c) => c !== cuisine
+            ),
+          })
+        ),
+    });
+  }
+
+  for (const hood of activeFilters.neighborhoods) {
     chips.push({
       key: `hood-${hood}`,
       label: `Bairro: ${hood}`,
       onRemove: () =>
         navigateWith(
           normalizeFilters({
-            ...filters,
-            neighborhoods: filters.neighborhoods.filter((n) => n !== hood),
+            ...activeFilters,
+            neighborhoods: activeFilters.neighborhoods.filter((n) => n !== hood),
           })
         ),
     });
   }
 
-  if (filters.budgetMaxPerPerson !== null) {
+  if (activeFilters.budgetMaxPerPerson !== null) {
     chips.push({
       key: "budget",
-      label: `Até R$ ${filters.budgetMaxPerPerson}/pessoa`,
+      label: `Até R$ ${activeFilters.budgetMaxPerPerson}/pessoa`,
       onRemove: () =>
-        navigateWith(normalizeFilters({ ...filters, budgetMaxPerPerson: null })),
+        navigateWith(normalizeFilters({ ...activeFilters, budgetMaxPerPerson: null })),
     });
   }
 
-  if (filters.partySize !== null) {
+  if (activeFilters.partySize !== null) {
     chips.push({
       key: "party",
-      label: `${filters.partySize} ${filters.partySize === 1 ? "pessoa" : "pessoas"}`,
+      label: `${activeFilters.partySize} ${activeFilters.partySize === 1 ? "pessoa" : "pessoas"}`,
       onRemove: () =>
-        navigateWith(normalizeFilters({ ...filters, partySize: null })),
+        navigateWith(normalizeFilters({ ...activeFilters, partySize: null })),
     });
   }
 
-  if (filters.when) {
+  if (activeFilters.when) {
     chips.push({
       key: "when",
-      label: WHEN_LABELS[filters.when],
-      onRemove: () => navigateWith(normalizeFilters({ ...filters, when: null })),
+      label: WHEN_LABELS[activeFilters.when],
+      onRemove: () => navigateWith(normalizeFilters({ ...activeFilters, when: null })),
     });
   }
 
-  if (filters.requirements.benefit) {
+  if (activeFilters.requirements.benefit) {
     chips.push({
       key: "req-benefit",
       label: "Com benefício",
       onRemove: () =>
         navigateWith(
           normalizeFilters({
-            ...filters,
-            requirements: { ...filters.requirements, benefit: false },
+            ...activeFilters,
+            requirements: { ...activeFilters.requirements, benefit: false },
           })
         ),
     });
   }
 
-  if (filters.requirements.reservation) {
+  if (activeFilters.requirements.reservation) {
     chips.push({
       key: "req-reservation",
       label: "Com reserva",
       onRemove: () =>
         navigateWith(
           normalizeFilters({
-            ...filters,
-            requirements: { ...filters.requirements, reservation: false },
+            ...activeFilters,
+            requirements: { ...activeFilters.requirements, reservation: false },
           })
         ),
     });
   }
 
-  if (filters.requirements.familyFriendly) {
+  if (activeFilters.requirements.familyFriendly) {
     chips.push({
       key: "req-family",
       label: "Para famílias",
       onRemove: () =>
         navigateWith(
           normalizeFilters({
-            ...filters,
-            requirements: { ...filters.requirements, familyFriendly: false },
+            ...activeFilters,
+            requirements: { ...activeFilters.requirements, familyFriendly: false },
+          })
+        ),
+    });
+  }
+
+  if (activeFilters.preferences.benefit) {
+    chips.push({
+      key: "pref-benefit",
+      label: "Preferência: benefício",
+      onRemove: () =>
+        navigateWith(
+          normalizeFilters({
+            ...activeFilters,
+            preferences: { ...activeFilters.preferences, benefit: false },
+          })
+        ),
+    });
+  }
+
+  if (activeFilters.preferences.reservation) {
+    chips.push({
+      key: "pref-reservation",
+      label: "Preferência: reserva",
+      onRemove: () =>
+        navigateWith(
+          normalizeFilters({
+            ...activeFilters,
+            preferences: { ...activeFilters.preferences, reservation: false },
+          })
+        ),
+    });
+  }
+
+  if (activeFilters.preferences.familyFriendly) {
+    chips.push({
+      key: "pref-family",
+      label: "Preferência: famílias",
+      onRemove: () =>
+        navigateWith(
+          normalizeFilters({
+            ...activeFilters,
+            preferences: { ...activeFilters.preferences, familyFriendly: false },
           })
         ),
     });
   }
 
   function toggleNeighborhood(hood: Neighborhood) {
-    const exists = filters.neighborhoods.includes(hood);
+    const exists = activeFilters.neighborhoods.includes(hood);
     const next = exists
-      ? filters.neighborhoods.filter((n) => n !== hood)
-      : [...filters.neighborhoods, hood];
-    navigateWith(normalizeFilters({ ...filters, neighborhoods: next }));
+      ? activeFilters.neighborhoods.filter((n) => n !== hood)
+      : [...activeFilters.neighborhoods, hood];
+    navigateWith(normalizeFilters({ ...activeFilters, neighborhoods: next }));
   }
 
   function toggleOccasion(occ: Occasion) {
     navigateWith(
       normalizeFilters({
-        ...filters,
-        occasion: filters.occasion === occ ? null : occ,
+        ...activeFilters,
+        occasion: activeFilters.occasion === occ ? null : occ,
       })
     );
   }
 
   function toggleCuisine(cuisine: Cuisine) {
-    const exists = filters.cuisines.includes(cuisine);
+    const exists = activeFilters.cuisines.includes(cuisine);
     const next = exists
-      ? filters.cuisines.filter((c) => c !== cuisine)
-      : [...filters.cuisines, cuisine];
-    navigateWith(normalizeFilters({ ...filters, cuisines: next }));
+      ? activeFilters.cuisines.filter((c) => c !== cuisine)
+      : [...activeFilters.cuisines, cuisine];
+    navigateWith(normalizeFilters({ ...activeFilters, cuisines: next }));
   }
 
   return (
-    <div className="space-y-4 rounded-3xl border border-border bg-surface p-4 sm:p-5">
+    <div
+      data-pending={isPending ? "true" : "false"}
+      className="space-y-4 rounded-3xl border border-border bg-surface p-4 sm:p-5"
+    >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-xs font-semibold uppercase tracking-wide text-ink-muted">
             {chips.length > 0 ? "Entendemos assim:" : "Todos os lugares:"}
           </span>
+
+          {isPending ? (
+            <span
+              role="status"
+              aria-live="polite"
+              className="inline-flex items-center gap-1 text-xs font-medium text-coral-text"
+            >
+              <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />
+              Atualizando...
+            </span>
+          ) : null}
 
           {chips.map((chip) => (
             <button
@@ -231,8 +335,10 @@ export function FilterBar({ filters, sort, source }: FilterBarProps) {
           </label>
           <select
             id="explore-sort"
-            value={sort}
-            onChange={(e) => navigateWith(filters, e.target.value as SortOrder)}
+            value={activeSort}
+            onChange={(e) =>
+              navigateWith(activeFilters, e.target.value as SortOrder, "replace")
+            }
             className="min-h-10 rounded-full border border-border bg-cream px-3.5 text-xs font-semibold text-ink"
           >
             <option value="relevance">Mais compatíveis</option>
@@ -265,11 +371,13 @@ export function FilterBar({ filters, sort, source }: FilterBarProps) {
       >
         <button
           type="button"
-          aria-pressed={filters.cuisines.length === 0}
-          onClick={() => navigateWith(normalizeFilters({ ...filters, cuisines: [] }))}
+          aria-pressed={activeFilters.cuisines.length === 0}
+          onClick={() =>
+            navigateWith(normalizeFilters({ ...activeFilters, cuisines: [] }))
+          }
           className={cn(
             "min-h-9 shrink-0 rounded-full border px-3.5 text-xs font-semibold transition-colors",
-            filters.cuisines.length === 0
+            activeFilters.cuisines.length === 0
               ? "border-ink bg-ink text-white"
               : "border-border bg-cream text-ink-muted hover:text-ink"
           )}
@@ -277,7 +385,7 @@ export function FilterBar({ filters, sort, source }: FilterBarProps) {
           Todas as comidas
         </button>
         {CUISINES.map((cuisine) => {
-          const active = filters.cuisines.includes(cuisine);
+          const active = activeFilters.cuisines.includes(cuisine);
           return (
             <button
               key={cuisine}
@@ -304,7 +412,7 @@ export function FilterBar({ filters, sort, source }: FilterBarProps) {
             <p className="text-xs font-semibold text-ink">Ocasião / Mood</p>
             <div className="mt-2 flex flex-wrap gap-2">
               {OCCASIONS.map((occ) => {
-                const active = filters.occasion === occ;
+                const active = activeFilters.occasion === occ;
                 return (
                   <button
                     key={occ}
@@ -332,7 +440,7 @@ export function FilterBar({ filters, sort, source }: FilterBarProps) {
             </p>
             <div className="mt-2 flex flex-wrap gap-2">
               {CUISINES.map((cuisine) => {
-                const active = filters.cuisines.includes(cuisine);
+                const active = activeFilters.cuisines.includes(cuisine);
                 return (
                   <button
                     key={cuisine}
@@ -358,7 +466,7 @@ export function FilterBar({ filters, sort, source }: FilterBarProps) {
             <p className="text-xs font-semibold text-ink">Bairros (São Paulo)</p>
             <div className="mt-2 flex flex-wrap gap-2">
               {NEIGHBORHOODS.map((hood) => {
-                const active = filters.neighborhoods.includes(hood);
+                const active = activeFilters.neighborhoods.includes(hood);
                 return (
                   <button
                     key={hood}
@@ -386,7 +494,7 @@ export function FilterBar({ filters, sort, source }: FilterBarProps) {
             </p>
             <div className="mt-2 flex flex-wrap gap-2">
               {BUDGET_PRESETS.map((amount) => {
-                const active = filters.budgetMaxPerPerson === amount;
+                const active = activeFilters.budgetMaxPerPerson === amount;
                 return (
                   <button
                     key={amount}
@@ -395,7 +503,7 @@ export function FilterBar({ filters, sort, source }: FilterBarProps) {
                     onClick={() =>
                       navigateWith(
                         normalizeFilters({
-                          ...filters,
+                          ...activeFilters,
                           budgetMaxPerPerson: active ? null : amount,
                         })
                       )
@@ -420,21 +528,21 @@ export function FilterBar({ filters, sort, source }: FilterBarProps) {
             <div className="mt-2 flex flex-wrap gap-2">
               <button
                 type="button"
-                aria-pressed={filters.requirements.benefit}
+                aria-pressed={activeFilters.requirements.benefit}
                 onClick={() =>
                   navigateWith(
                     normalizeFilters({
-                      ...filters,
+                      ...activeFilters,
                       requirements: {
-                        ...filters.requirements,
-                        benefit: !filters.requirements.benefit,
+                        ...activeFilters.requirements,
+                        benefit: !activeFilters.requirements.benefit,
                       },
                     })
                   )
                 }
                 className={cn(
                   "min-h-9 rounded-full border px-3.5 text-xs font-medium",
-                  filters.requirements.benefit
+                  activeFilters.requirements.benefit
                     ? "border-coral bg-coral text-white"
                     : "border-border bg-cream text-ink-muted hover:text-ink"
                 )}
@@ -444,21 +552,21 @@ export function FilterBar({ filters, sort, source }: FilterBarProps) {
 
               <button
                 type="button"
-                aria-pressed={filters.requirements.reservation}
+                aria-pressed={activeFilters.requirements.reservation}
                 onClick={() =>
                   navigateWith(
                     normalizeFilters({
-                      ...filters,
+                      ...activeFilters,
                       requirements: {
-                        ...filters.requirements,
-                        reservation: !filters.requirements.reservation,
+                        ...activeFilters.requirements,
+                        reservation: !activeFilters.requirements.reservation,
                       },
                     })
                   )
                 }
                 className={cn(
                   "min-h-9 rounded-full border px-3.5 text-xs font-medium",
-                  filters.requirements.reservation
+                  activeFilters.requirements.reservation
                     ? "border-coral bg-coral text-white"
                     : "border-border bg-cream text-ink-muted hover:text-ink"
                 )}
@@ -468,21 +576,21 @@ export function FilterBar({ filters, sort, source }: FilterBarProps) {
 
               <button
                 type="button"
-                aria-pressed={filters.requirements.familyFriendly}
+                aria-pressed={activeFilters.requirements.familyFriendly}
                 onClick={() =>
                   navigateWith(
                     normalizeFilters({
-                      ...filters,
+                      ...activeFilters,
                       requirements: {
-                        ...filters.requirements,
-                        familyFriendly: !filters.requirements.familyFriendly,
+                        ...activeFilters.requirements,
+                        familyFriendly: !activeFilters.requirements.familyFriendly,
                       },
                     })
                   )
                 }
                 className={cn(
                   "min-h-9 rounded-full border px-3.5 text-xs font-medium",
-                  filters.requirements.familyFriendly
+                  activeFilters.requirements.familyFriendly
                     ? "border-coral bg-coral text-white"
                     : "border-border bg-cream text-ink-muted hover:text-ink"
                 )}

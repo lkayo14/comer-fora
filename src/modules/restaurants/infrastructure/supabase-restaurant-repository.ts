@@ -13,9 +13,9 @@ import type {
   PriceLevel,
 } from "../domain/vocabulary";
 
-type RestaurantRow = Database["public"]["Tables"]["restaurants"]["Row"];
+export type RestaurantRow = Database["public"]["Tables"]["restaurants"]["Row"];
 
-function mapRowToRestaurant(row: RestaurantRow): Restaurant {
+export function mapRowToRestaurant(row: RestaurantRow): Restaurant {
   return {
     id: row.id,
     slug: row.slug,

@@ -18,7 +18,9 @@ async function FavoritesList() {
   }
 
   const container = await createRequestContainer();
-  const user = await getOptionalUser(container.supabase);
+  const user = await getOptionalUser(container.supabase, {
+    hasAuthCookie: container.hasAuthCookie,
+  });
   const favorites = user ? await container.listFavorites.execute(user.userId) : [];
 
   if (favorites.length === 0) {

@@ -167,7 +167,7 @@ export function SearchBox({ compact = false }: { compact?: boolean }) {
               onFocus={() => setFocused(true)}
               onBlur={() => setFocused(false)}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Descreva o rolê que você está procurando..."
+              placeholder="Busque por restaurante, comida ou descreva o rolê..."
               className="w-full bg-transparent text-sm text-ink placeholder:text-ink-subtle focus:outline-none disabled:opacity-60 sm:text-base"
             />
           </div>
@@ -208,7 +208,7 @@ export function SearchBox({ compact = false }: { compact?: boolean }) {
           className="mt-2.5 flex items-center justify-center gap-2 text-xs font-medium text-coral-text sm:justify-start sm:px-3"
         >
           <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
-          Interpretando sua ocasião em filtros estruturados...
+          Consultando catálogo e interpretando sua busca...
         </p>
       ) : null}
 

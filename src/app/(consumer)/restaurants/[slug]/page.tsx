@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Suspense } from "react";
+import { cache, Suspense } from "react";
 import {
   ArrowLeft,
   Baby,
@@ -12,6 +12,8 @@ import {
 import { isSupabaseConfigured } from "@/infrastructure/env";
 import { getOptionalUser } from "@/infrastructure/supabase/auth";
 import { createRequestContainer } from "@/server/container";
+import type { Restaurant } from "@/modules/restaurants/domain/restaurant";
+import { getCachedPublicCatalog } from "@/modules/restaurants/infrastructure/cached-catalog";
 import {
   AMBIENCE_LABELS,
   CUISINE_LABELS,
@@ -32,6 +34,130 @@ interface RestaurantPageProps {
 
 const SLUG_REGEX = /^[a-z0-9-]{2,80}$/;
 
+/**
+ * Deduplicação estritamente por request (React.cache — nunca compartilhada entre usuários):
+ * permite isolar FavoriteButton e a coluna lateral em `<Suspense>` próprios sem
+ * duplicar a leitura autenticada de `getRestaurantUserState()`.
+ */
+const loadRequestUserRestaurantState = cache(async (restaurantId: string) => {
+  const container = await createRequestContainer();
+  const user = await getOptionalUser(container.supabase, {
+    hasAuthCookie: container.hasAuthCookie,
+  });
+
+  if (!user) {
+    return {
+      hasSession: false,
+      userState: {
+        isFavorite: false,
+        hasBenefitInterest: false,
+        latestReservationIntent: null,
+      },
+    };
+  }
+
+  const userState = await container.interactions.getRestaurantUserState(
+    user.userId,
+    restaurantId
+  );
+
+  return {
+    hasSession: true,
+    userState,
+  };
+});
+
+async function RestaurantFavoriteAction({
+  restaurantId,
+  restaurantName,
+}: {
+  restaurantId: string;
+  restaurantName: string;
+}) {
+  const { userState } = await loadRequestUserRestaurantState(restaurantId);
+  return (
+    <FavoriteButton
+      restaurantId={restaurantId}
+      restaurantName={restaurantName}
+      initialIsFavorite={userState.isFavorite}
+      variant="pill"
+    />
+  );
+}
+
+async function RestaurantPersonalizedSidebar({
+  restaurant,
+}: {
+  restaurant: Restaurant;
+}) {
+  const { hasSession, userState } = await loadRequestUserRestaurantState(
+    restaurant.id
+  );
+
+  return (
+    <>
+      {restaurant.benefitAvailable &&
+      restaurant.demoBenefitTitle &&
+      restaurant.demoBenefitDescription ? (
+        <BenefitInterestButton
+          restaurantId={restaurant.id}
+          benefitTitle={restaurant.demoBenefitTitle}
+          benefitDescription={restaurant.demoBenefitDescription}
+          initialHasInterest={userState.hasBenefitInterest}
+        />
+      ) : (
+        <div className="rounded-3xl border border-border bg-surface p-5 text-sm text-ink-muted">
+          <p className="font-semibold text-ink">
+            Sem benefício demonstrativo ativo
+          </p>
+          <p className="mt-1 text-xs leading-relaxed">
+            Este estabelecimento fictício não possui benefício cadastrado no
+            momento.
+          </p>
+        </div>
+      )}
+
+      <div className="space-y-4 rounded-3xl border border-border bg-surface p-5">
+        <div>
+          <h2 className="font-editorial text-lg font-semibold text-ink">
+            Planejar visita
+          </h2>
+          <p className="mt-1 text-xs leading-relaxed text-ink-muted">
+            {restaurant.reservationAvailable
+              ? "Registre uma intenção demonstrativa de reserva para testar o fluxo completo do protótipo."
+              : "Este local funciona sem reserva antecipada no catálogo demonstrativo."}
+          </p>
+        </div>
+
+        {restaurant.reservationAvailable ? (
+          <ReservationIntentDialog
+            restaurantId={restaurant.id}
+            restaurantName={restaurant.name}
+            initialIntent={userState.latestReservationIntent}
+          />
+        ) : null}
+      </div>
+
+      {/* Abertura direta sem sessão NÃO cria conta anônima; registra apenas se o usuário já possui sessão */}
+      <TrackEvent
+        type="restaurant_viewed"
+        restaurantId={restaurant.id}
+        hasSession={hasSession}
+        allowSessionCreation={false}
+      />
+    </>
+  );
+}
+
+function SidebarSkeleton() {
+  return (
+    <div className="space-y-4" aria-hidden="true">
+      <Skeleton className="h-44 w-full rounded-3xl" />
+      <Skeleton className="h-36 w-full rounded-3xl" />
+    </div>
+  );
+}
+
 async function RestaurantDetailContent({
   paramsPromise,
 }: {
@@ -51,23 +177,12 @@ async function RestaurantDetailContent({
     );
   }
 
-  const container = await createRequestContainer();
-  const restaurant = await container.restaurants.findBySlug(slug);
+  // Conteúdo público vem direto do catálogo cacheado (sem esperar cookies ou estado por usuário)
+  const catalog = await getCachedPublicCatalog();
+  const restaurant = catalog.find((item) => item.slug === slug) ?? null;
   if (!restaurant) {
     notFound();
   }
-
-  const user = await getOptionalUser(container.supabase);
-  const userState = user
-    ? await container.interactions.getRestaurantUserState(
-        user.userId,
-        restaurant.id
-      )
-    : {
-        isFavorite: false,
-        hasBenefitInterest: false,
-        latestReservationIntent: null,
-      };
 
   return (
     <div className="space-y-8">
@@ -80,12 +195,12 @@ async function RestaurantDetailContent({
           Voltar para explorar
         </Link>
 
-        <FavoriteButton
-          restaurantId={restaurant.id}
-          restaurantName={restaurant.name}
-          initialIsFavorite={userState.isFavorite}
-          variant="pill"
-        />
+        <Suspense fallback={<Skeleton className="h-11 w-32 rounded-full" />}>
+          <RestaurantFavoriteAction
+            restaurantId={restaurant.id}
+            restaurantName={restaurant.name}
+          />
+        </Suspense>
       </div>
 
       <RestaurantGallery
@@ -95,7 +210,7 @@ async function RestaurantDetailContent({
       />
 
       <div className="grid gap-8 lg:grid-cols-12">
-        {/* Coluna principal de informações */}
+        {/* Coluna principal de informações públicas */}
         <div className="space-y-8 lg:col-span-7 xl:col-span-8">
           <div>
             <div className="flex flex-wrap items-center gap-2">
@@ -221,53 +336,13 @@ async function RestaurantDetailContent({
           </div>
         </div>
 
-        {/* Coluna lateral sticky: benefício + intenção de reserva */}
-        <aside className="space-y-4 lg:col-span-5 lg:self-start lg:sticky lg:top-24 xl:col-span-4">
-          {restaurant.benefitAvailable &&
-          restaurant.demoBenefitTitle &&
-          restaurant.demoBenefitDescription ? (
-            <BenefitInterestButton
-              restaurantId={restaurant.id}
-              benefitTitle={restaurant.demoBenefitTitle}
-              benefitDescription={restaurant.demoBenefitDescription}
-              initialHasInterest={userState.hasBenefitInterest}
-            />
-          ) : (
-            <div className="rounded-3xl border border-border bg-surface p-5 text-sm text-ink-muted">
-              <p className="font-semibold text-ink">
-                Sem benefício demonstrativo ativo
-              </p>
-              <p className="mt-1 text-xs leading-relaxed">
-                Este estabelecimento fictício não possui benefício cadastrado no
-                momento.
-              </p>
-            </div>
-          )}
-
-          <div className="rounded-3xl border border-border bg-surface p-5 space-y-4">
-            <div>
-              <h2 className="font-editorial text-lg font-semibold text-ink">
-                Planejar visita
-              </h2>
-              <p className="mt-1 text-xs leading-relaxed text-ink-muted">
-                {restaurant.reservationAvailable
-                  ? "Registre uma intenção demonstrativa de reserva para testar o fluxo completo do protótipo."
-                  : "Este local funciona sem reserva antecipada no catálogo demonstrativo."}
-              </p>
-            </div>
-
-            {restaurant.reservationAvailable ? (
-              <ReservationIntentDialog
-                restaurantId={restaurant.id}
-                restaurantName={restaurant.name}
-                initialIntent={userState.latestReservationIntent}
-              />
-            ) : null}
-          </div>
+        {/* Coluna lateral sticky: ações personalizadas em Suspense próprio */}
+        <aside className="space-y-4 lg:sticky lg:top-24 lg:col-span-5 lg:self-start xl:col-span-4">
+          <Suspense fallback={<SidebarSkeleton />}>
+            <RestaurantPersonalizedSidebar restaurant={restaurant} />
+          </Suspense>
         </aside>
       </div>
-
-      <TrackEvent type="restaurant_viewed" restaurantId={restaurant.id} />
     </div>
   );
 }

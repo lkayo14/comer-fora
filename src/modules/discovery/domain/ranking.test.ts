@@ -90,4 +90,51 @@ describe("rankRestaurants", () => {
       expect(rel.expectedCount).toBeGreaterThan(0);
     }
   });
+
+  it("prioriza correspondência pelo nome e retorna todos os matches em busca ambígua", () => {
+    const exact = rankRestaurants(
+      DEMO_RESTAURANTS,
+      normalizeFilters({ q: "Osteria Lume" })
+    );
+    expect(exact).toHaveLength(1);
+    expect(exact[0]?.restaurant.slug).toBe("osteria-lume-jardins");
+    expect(exact[0]?.reasons[0]).toBe("Correspondência exata pelo nome");
+
+    const ambiguous = rankRestaurants(
+      DEMO_RESTAURANTS,
+      normalizeFilters({ q: "brasa" })
+    );
+    expect(ambiguous.map((r) => r.restaurant.slug).sort()).toEqual([
+      "brasa-lenta-pinheiros",
+      "chapa-e-brasa-vila-madalena",
+    ]);
+    // "Brasa Lenta" inicia com "brasa" (prefixo +95) > "Chapa & Brasa Burger" (parcial +75)
+    expect(ambiguous[0]?.restaurant.slug).toBe("brasa-lenta-pinheiros");
+  });
+
+  it("respeita exclusão de culinária (excludedCuisines) sem descartar demais opções", () => {
+    const ranked = rankRestaurants(
+      DEMO_RESTAURANTS,
+      normalizeFilters({ excludedCuisines: ["japanese"] })
+    );
+    expect(ranked.length).toBe(
+      DEMO_RESTAURANTS.filter((r) => r.cuisine !== "japanese").length
+    );
+    expect(ranked.some((r) => r.restaurant.cuisine === "japanese")).toBe(false);
+  });
+
+  it("trata preferences como critério preferencial (pontua melhor sem descartar quem não possui)", () => {
+    const ranked = rankRestaurants(
+      DEMO_RESTAURANTS,
+      normalizeFilters({
+        cuisines: ["burger"],
+        preferences: { benefit: true, reservation: false, familyFriendly: false },
+      })
+    );
+    // Catálogo possui 2 hamburguerias: Chapa & Brasa (com benefício) e Quintal Burger (sem benefício)
+    expect(ranked).toHaveLength(2);
+    expect(ranked[0]?.restaurant.slug).toBe("chapa-e-brasa-vila-madalena");
+    expect(ranked[0]?.reasons.join(" ")).toContain("sua preferência");
+    expect(ranked[1]?.restaurant.slug).toBe("quintal-burger-vila-mariana");
+  });
 });

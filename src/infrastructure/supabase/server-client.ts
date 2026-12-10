@@ -5,12 +5,20 @@ import { cookies } from "next/headers";
 import { connection } from "next/server";
 import { AppError } from "@/shared/errors";
 import { getServerEnv } from "../env";
-import { SUPABASE_COOKIE_OPTIONS } from "./cookie-options";
+import {
+  hasSupabaseAuthCookie,
+  SUPABASE_COOKIE_OPTIONS,
+} from "./cookie-options";
 import type { Database } from "./database.types";
 
 export type AppSupabaseClient = SupabaseClient<Database>;
 
-export async function createSupabaseServerClient(): Promise<AppSupabaseClient> {
+export interface SupabaseServerClientContext {
+  supabase: AppSupabaseClient;
+  hasAuthCookie: boolean;
+}
+
+export async function createSupabaseServerClientWithMeta(): Promise<SupabaseServerClientContext> {
   const env = getServerEnv();
   if (!env.NEXT_PUBLIC_SUPABASE_URL || !env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY) {
     throw AppError.internal(
@@ -24,8 +32,10 @@ export async function createSupabaseServerClient(): Promise<AppSupabaseClient> {
     // Ignorado quando chamado em Route Handlers fora do ciclo de prerender
   }
   const cookieStore = await cookies();
+  const requestCookies = cookieStore.getAll();
+  const hasAuthCookie = hasSupabaseAuthCookie(requestCookies);
 
-  return createServerClient<Database>(
+  const supabase = createServerClient<Database>(
     env.NEXT_PUBLIC_SUPABASE_URL,
     env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY,
     {
@@ -52,4 +62,11 @@ export async function createSupabaseServerClient(): Promise<AppSupabaseClient> {
       },
     }
   );
+
+  return { supabase, hasAuthCookie };
+}
+
+export async function createSupabaseServerClient(): Promise<AppSupabaseClient> {
+  const { supabase } = await createSupabaseServerClientWithMeta();
+  return supabase;
 }

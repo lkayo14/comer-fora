@@ -9,7 +9,21 @@ export const INTERPRETATION_STATUSES = [
 
 export type InterpretationStatus = (typeof INTERPRETATION_STATUSES)[number];
 
-export const INTERPRETATION_SOURCES = ["ai", "fallback", "manual"] as const;
+/**
+ * Origens persistidas na tabela `ai_interpretations` (CHECK constraint no banco).
+ * Buscas resolvidas deterministicamente (`catalog`, `deterministic`) NUNCA gravam em `ai_interpretations`.
+ */
+export const AI_LOG_SOURCES = ["ai", "fallback", "manual"] as const;
+export type AiLogSource = (typeof AI_LOG_SOURCES)[number];
+
+export const INTERPRETATION_SOURCES = [
+  "ai",
+  "fallback",
+  "manual",
+  "catalog",
+  "deterministic",
+  "hybrid",
+] as const;
 export type InterpretationSource = (typeof INTERPRETATION_SOURCES)[number];
 
 export const CLARIFY_HINTS = [

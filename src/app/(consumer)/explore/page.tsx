@@ -8,7 +8,10 @@ import { OCCASION_LABELS } from "@/modules/restaurants/domain/vocabulary";
 import {
   getExperiencesForMood,
 } from "@/modules/discovery/domain/moods";
-import { parseFiltersFromSearchParams } from "@/modules/discovery/domain/search-filters";
+import {
+  hasAnyDiscoverySignal,
+  parseFiltersFromSearchParams,
+} from "@/modules/discovery/domain/search-filters";
 import { SearchBox } from "@/modules/discovery/ui/search-box";
 import { FilterBar } from "@/modules/discovery/ui/filter-bar";
 import { InterpretationNotice } from "@/modules/discovery/ui/interpretation-notice";
@@ -53,7 +56,9 @@ async function ExploreResults({
       experienceSlug: queryState.experienceSlug,
       sort: queryState.sort,
     }),
-    getOptionalUser(container.supabase),
+    getOptionalUser(container.supabase, {
+      hasAuthCookie: container.hasAuthCookie,
+    }),
   ]);
 
   const favoriteIds = user
@@ -63,6 +68,14 @@ async function ExploreResults({
   const moodExperiences = searchResult.appliedFilters.occasion
     ? getExperiencesForMood(searchResult.appliedFilters.occasion)
     : [];
+
+  // Descoberta intencional (Mood, experiência, busca ou filtros ativos) preserva a métrica principal;
+  // abertura passiva de `/explore` vazio sem sessão NÃO cria conta anônima.
+  const isIntentionalDiscovery = Boolean(
+    queryState.source ||
+      queryState.experienceSlug ||
+      hasAnyDiscoverySignal(searchResult.appliedFilters)
+  );
 
   return (
     <div className="space-y-6">
@@ -117,15 +130,19 @@ async function ExploreResults({
       </div>
 
       {searchResult.results.length === 0 ? (
-        <EmptyResults relaxations={searchResult.relaxations} />
+        <EmptyResults
+          relaxations={searchResult.relaxations}
+          namedMismatches={searchResult.namedMismatches}
+        />
       ) : (
         <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-          {searchResult.results.map(({ restaurant, reasons }) => (
+          {searchResult.results.map(({ restaurant, reasons }, index) => (
             <RestaurantCard
               key={restaurant.id}
               restaurant={restaurant}
               reasons={reasons}
               isFavorite={favoriteIds.has(restaurant.id)}
+              priority={index < 3}
             />
           ))}
         </div>
@@ -135,6 +152,8 @@ async function ExploreResults({
         type="search_results_shown"
         normalizedFilters={searchResult.appliedFilters}
         resultsCount={searchResult.results.length}
+        hasSession={Boolean(user)}
+        allowSessionCreation={isIntentionalDiscovery}
       />
     </div>
   );

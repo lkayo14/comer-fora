@@ -1,6 +1,9 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
-import { SUPABASE_COOKIE_OPTIONS } from "./cookie-options";
+import {
+  hasSupabaseAuthCookie,
+  SUPABASE_COOKIE_OPTIONS,
+} from "./cookie-options";
 import type { Database } from "./database.types";
 
 /**
@@ -15,6 +18,12 @@ export async function refreshSupabaseSession(
   const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
 
   if (!supabaseUrl || !supabaseKey) {
+    return NextResponse.next({ request });
+  }
+
+  // Fast-path: visitante sem cookie `sb-*` não possui sessão para renovar.
+  // A autorização de rotas protegidas continua sendo validada no servidor via `requireUser()`.
+  if (!hasSupabaseAuthCookie(request.cookies.getAll())) {
     return NextResponse.next({ request });
   }
 

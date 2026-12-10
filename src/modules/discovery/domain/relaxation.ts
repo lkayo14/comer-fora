@@ -106,6 +106,28 @@ export function buildFilterRelaxations(
     });
   }
 
+  if (filters.excludedCuisines.length > 0) {
+    candidates.push({
+      id: "remove-excluded-cuisines",
+      label: "Incluir culinárias excluídas",
+      nextFilters: normalizeFilters({
+        ...filters,
+        excludedCuisines: [],
+      }),
+    });
+  }
+
+  if (filters.q !== null) {
+    candidates.push({
+      id: "remove-name",
+      label: `Buscar sem restringir ao nome "${filters.q}"`,
+      nextFilters: normalizeFilters({
+        ...filters,
+        q: null,
+      }),
+    });
+  }
+
   return candidates
     .map((item) => ({
       ...item,

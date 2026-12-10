@@ -30,6 +30,10 @@ export class ApiClientError extends Error {
 let sessionReady = false;
 let sessionPromise: Promise<void> | null = null;
 
+export function hasActiveClientSession(): boolean {
+  return sessionReady;
+}
+
 /**
  * Single-flight no client: garante que múltiplas ações simultâneas criem no máximo
  * 1 sessão anônima por aba via POST /api/session.

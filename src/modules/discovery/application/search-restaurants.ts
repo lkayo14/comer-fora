@@ -1,15 +1,26 @@
+import type { Restaurant } from "@/modules/restaurants/domain/restaurant";
 import type { RestaurantRepository } from "@/modules/restaurants/domain/restaurant-repository";
+import { evaluateRestaurantNameMatch } from "../domain/deterministic-resolver";
 import {
   normalizeFilters,
   type SearchFilters,
   type SortOrder,
 } from "../domain/search-filters";
 import { expandExperiencePreset, findExperienceBySlug } from "../domain/moods";
-import { rankRestaurants, type RankedRestaurant } from "../domain/ranking";
+import {
+  getUnmetHardCriteria,
+  rankRestaurants,
+  type RankedRestaurant,
+} from "../domain/ranking";
 import {
   buildFilterRelaxations,
   type FilterRelaxation,
 } from "../domain/relaxation";
+
+export interface NamedRestaurantMismatch {
+  restaurant: Restaurant;
+  unmetRequirements: string[];
+}
 
 export interface SearchRestaurantsInput {
   filters: SearchFilters;
@@ -22,6 +33,12 @@ export interface SearchRestaurantsOutput {
   activeExperienceSlug: string | null;
   activeExperienceTitle: string | null;
   results: RankedRestaurant[];
+  /**
+   * Estabelecimentos encontrados pelo nome (`q`) que NÃO atenderam a critérios
+   * obrigatórios explícitos (ex.: reserva, benefício, orçamento). Jamais são
+   * misturados em `results`; expostos separadamente com transparência total.
+   */
+  namedMismatches: NamedRestaurantMismatch[];
   relaxations: FilterRelaxation[];
 }
 
@@ -52,9 +69,23 @@ export class SearchRestaurantsUseCase {
 
     const results = rankRestaurants(candidates, baseFilters, input.sort ?? "relevance");
 
+    let namedMismatches: NamedRestaurantMismatch[] = [];
     let relaxations: FilterRelaxation[] = [];
+
     if (results.length === 0) {
       const allRestaurants = await this.restaurantRepository.findAll();
+      if (baseFilters.q !== null) {
+        namedMismatches = allRestaurants
+          .filter(
+            (restaurant) =>
+              evaluateRestaurantNameMatch(restaurant.name, baseFilters.q!) !== null
+          )
+          .map((restaurant) => ({
+            restaurant,
+            unmetRequirements: getUnmetHardCriteria(restaurant, baseFilters),
+          }))
+          .filter((entry) => entry.unmetRequirements.length > 0);
+      }
       relaxations = buildFilterRelaxations(allRestaurants, baseFilters);
     }
 
@@ -63,6 +94,7 @@ export class SearchRestaurantsUseCase {
       activeExperienceSlug: preset?.slug ?? null,
       activeExperienceTitle: preset?.title ?? null,
       results,
+      namedMismatches,
       relaxations,
     };
   }
@@ -70,9 +102,11 @@ export class SearchRestaurantsUseCase {
 
 function hasExplicitOverrides(filters: SearchFilters): boolean {
   return (
+    filters.q !== null ||
     filters.occasion !== null ||
     filters.ambience.length > 0 ||
     filters.cuisines.length > 0 ||
+    filters.excludedCuisines.length > 0 ||
     filters.neighborhoods.length > 0 ||
     filters.budgetMaxPerPerson !== null ||
     filters.priceLevelMax !== null ||
@@ -80,6 +114,9 @@ function hasExplicitOverrides(filters: SearchFilters): boolean {
     filters.when !== null ||
     filters.requirements.benefit ||
     filters.requirements.reservation ||
-    filters.requirements.familyFriendly
+    filters.requirements.familyFriendly ||
+    filters.preferences.benefit ||
+    filters.preferences.reservation ||
+    filters.preferences.familyFriendly
   );
 }

@@ -19,11 +19,7 @@ function extractUserFromClaims(
   };
 }
 
-/**
- * Leitura opcional da identidade no servidor (Server Components).
- * Nunca cria sessão anônima, pois Server Components não gravam cookies.
- */
-export async function getOptionalUser(
+async function readClaimsUser(
   supabase: AppSupabaseClient
 ): Promise<AuthenticatedUser | null> {
   const { data, error } = await supabase.auth.getClaims();
@@ -34,13 +30,29 @@ export async function getOptionalUser(
 }
 
 /**
+ * Leitura opcional da identidade no servidor (Server Components).
+ * Nunca cria sessão anônima, pois Server Components não gravam cookies.
+ * Quando `options.hasAuthCookie === false`, evita acionar `getClaims()` sem cookie `sb-*`.
+ */
+export async function getOptionalUser(
+  supabase: AppSupabaseClient,
+  options?: { hasAuthCookie?: boolean }
+): Promise<AuthenticatedUser | null> {
+  if (options?.hasAuthCookie === false) {
+    return null;
+  }
+  return readClaimsUser(supabase);
+}
+
+/**
  * Validação obrigatória em cada Route Handler protegido.
- * Não confia exclusivamente em proxy.ts: valida o JWT no servidor e devolve 401 se ausente.
+ * Não confia em proxy.ts nem em fast-path de cookie: valida o JWT no servidor via
+ * `supabase.auth.getClaims()` e devolve 401 se ausente ou inválido.
  */
 export async function requireUser(
   supabase: AppSupabaseClient
 ): Promise<AuthenticatedUser> {
-  const user = await getOptionalUser(supabase);
+  const user = await readClaimsUser(supabase);
   if (!user) {
     throw AppError.unauthenticated(
       "Sessão ausente ou expirada. Inicie a sessão antes de continuar."
@@ -56,7 +68,7 @@ export async function requireUser(
 export async function ensureAnonymousSession(
   supabase: AppSupabaseClient
 ): Promise<AuthenticatedUser> {
-  const existing = await getOptionalUser(supabase);
+  const existing = await readClaimsUser(supabase);
   if (existing) {
     return existing;
   }

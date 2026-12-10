@@ -34,7 +34,9 @@ async function FeaturedExperiences() {
   const container = await createRequestContainer();
   const [restaurants, user] = await Promise.all([
     container.restaurants.findAll(),
-    getOptionalUser(container.supabase),
+    getOptionalUser(container.supabase, {
+      hasAuthCookie: container.hasAuthCookie,
+    }),
   ]);
 
   const favoriteIds = user
@@ -135,6 +137,7 @@ export default function HomePage() {
             <Link
               key={cuisine}
               href={`/explore?cuisine=${cuisine}`}
+              prefetch={false}
               className="inline-flex min-h-10 shrink-0 items-center rounded-full border border-border bg-surface px-4 text-xs font-semibold text-ink-muted transition-colors hover:border-coral/40 hover:bg-coral-soft hover:text-coral-text"
             >
               {CUISINE_LABELS[cuisine]}

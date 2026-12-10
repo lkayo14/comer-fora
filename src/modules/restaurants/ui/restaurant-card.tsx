@@ -15,6 +15,7 @@ interface RestaurantCardProps {
   reasons?: readonly string[];
   isFavorite?: boolean;
   refreshOnRemove?: boolean;
+  priority?: boolean;
 }
 
 export function RestaurantCard({
@@ -22,6 +23,7 @@ export function RestaurantCard({
   reasons,
   isFavorite = false,
   refreshOnRemove = false,
+  priority = false,
 }: RestaurantCardProps) {
   return (
     <article className="group flex flex-col overflow-hidden rounded-2xl border border-border bg-surface shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md">
@@ -35,6 +37,7 @@ export function RestaurantCard({
             src={restaurant.imageUrl}
             alt={`Foto ilustrativa de ${restaurant.name} em ${restaurant.neighborhood}`}
             fill
+            priority={priority}
             sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"
             fallbackLabel={CUISINE_LABELS[restaurant.cuisine]}
             className="object-cover transition-transform duration-300 group-hover:scale-105"
